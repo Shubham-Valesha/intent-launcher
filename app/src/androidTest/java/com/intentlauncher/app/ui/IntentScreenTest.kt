@@ -1,0 +1,190 @@
+package com.intentlauncher.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.intentlauncher.app.apps.AppCandidate
+import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.apps.MatchKind
+import com.intentlauncher.app.execution.ActionDestination
+import com.intentlauncher.app.execution.ActionKind
+import com.intentlauncher.app.memory.ActionRecord
+import com.intentlauncher.app.ui.theme.IntentLauncherTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * On-device checks for the Compose screen: main state, ambiguity selection,
+ * empty history and the memory-off state. These complement the JVM tests, which
+ * cover every rule behind the state.
+ */
+@RunWith(AndroidJUnit4::class)
+class IntentScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var selectedPackage: String? = null
+    private var settingsRequested = false
+
+    private fun render(
+        state: IntentUiState,
+        onCandidateSelected: (InstalledApp) -> Unit = {},
+        onOpenSettings: () -> Unit = {},
+    ) {
+        compose.setContent {
+            IntentLauncherTheme {
+                IntentScreen(
+                    state = state,
+                    isDefaultLauncher = true,
+                    roleNotice = null,
+                    onQueryChange = {},
+                    onSubmit = {},
+                    onSuggestionClick = {},
+                    onRecentActionClick = {},
+                    onCandidateSelected = onCandidateSelected,
+                    onNearbyAppClick = {},
+                    onSearchInstead = {},
+                    onOpenPlayStore = {},
+                    onOpenSettings = onOpenSettings,
+                    onCloseSettings = {},
+                    onMemoryToggle = {},
+                    onClearRecent = {},
+                    onClearAll = {},
+                    onSetDefaultClick = {},
+                    onOpenHomeSettings = {},
+                    onDismissRoleNotice = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun mainScreenRenders() {
+        render(IntentUiState())
+
+        compose.onNodeWithText("What's your intention?").assertIsDisplayed()
+        compose.onNodeWithText("What did you unlock your phone to do?").assertIsDisplayed()
+        compose.onNodeWithText("e.g. Open YouTube").assertIsDisplayed()
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+        compose.onNodeWithText("SUGGESTED").assertIsDisplayed()
+    }
+
+    @Test
+    fun ambiguousCandidatesAreSelectable() {
+        val candidates = listOf(
+            AppCandidate(
+                app = InstalledApp("com.google.android.apps.youtube.music", "YouTube Music"),
+                score = 580,
+                kind = MatchKind.TOKEN,
+                matchedTerm = "music",
+            ),
+            AppCandidate(
+                app = InstalledApp("com.voxtrona.music", "Music"),
+                score = 900,
+                kind = MatchKind.EXACT_LABEL,
+                matchedTerm = "music",
+            ),
+        )
+        render(
+            state = IntentUiState(
+                query = "open music",
+                feedback = Feedback(
+                    message = "More than one app matches \"music\". Which one did you mean?",
+                    tone = FeedbackTone.INFO,
+                    searchQuery = "music",
+                    candidates = candidates,
+                ),
+            ),
+            onCandidateSelected = { selectedPackage = it.packageName },
+        )
+
+        compose.onNodeWithText("YouTube Music").assertIsDisplayed()
+        compose.onNodeWithText("Music").assertIsDisplayed()
+        compose.onNodeWithText("YouTube Music").performClick()
+
+        compose.runOnIdle {
+            assertEquals("com.google.android.apps.youtube.music", selectedPackage)
+        }
+    }
+
+    @Test
+    fun emptyHistoryRendersWithoutExtraSections() {
+        render(IntentUiState(memoryEnabled = true))
+
+        compose.onNodeWithText("SUGGESTED").assertIsDisplayed()
+        compose.onNodeWithText("RECENT").assertDoesNotExist()
+        compose.onNodeWithText("FREQUENT").assertDoesNotExist()
+    }
+
+    @Test
+    fun memoryDisabledHidesRecordedShortcuts() {
+        val record = ActionRecord(
+            destination = ActionDestination(
+                ActionKind.APP,
+                "com.google.android.youtube",
+                "YouTube",
+            ),
+            lastUsedAt = 1,
+            count = 3,
+        )
+        render(
+            IntentUiState(
+                memoryEnabled = false,
+                recentActions = listOf(record),
+                frequentActions = listOf(record),
+                hasStoredHistory = true,
+            ),
+        )
+
+        compose.onNodeWithText("RECENT").assertDoesNotExist()
+        compose.onNodeWithText("FREQUENT").assertDoesNotExist()
+    }
+
+    @Test
+    fun memoryEnabledShowsRecentShortcuts() {
+        val record = ActionRecord(
+            destination = ActionDestination(
+                ActionKind.APP,
+                "com.google.android.youtube",
+                "YouTube",
+            ),
+            lastUsedAt = 1,
+            count = 1,
+        )
+        render(
+            IntentUiState(
+                memoryEnabled = true,
+                recentActions = listOf(record),
+                hasStoredHistory = true,
+            ),
+        )
+
+        compose.onNodeWithText("RECENT").assertIsDisplayed()
+        compose.onNodeWithText("YouTube").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsEntryOpensSettings() {
+        render(IntentUiState(), onOpenSettings = { settingsRequested = true })
+
+        compose.onNodeWithText("Settings").performClick()
+
+        compose.runOnIdle { assertTrue(settingsRequested) }
+    }
+
+    @Test
+    fun settingsScreenRendersMemoryControls() {
+        render(IntentUiState(settingsOpen = true, memoryEnabled = false))
+
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onNodeWithText("Remember recent actions").assertIsDisplayed()
+        compose.onNodeWithText("Clear all stored history").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertIsDisplayed()
+    }
+}

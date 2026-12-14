@@ -67,7 +67,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.execution.ActionDestination
+import com.intentlauncher.app.execution.ActionKind
+import com.intentlauncher.app.memory.ActionRecord
+import com.intentlauncher.app.ui.components.AppIcon
 import com.intentlauncher.app.ui.components.FeedbackPanel
 import com.intentlauncher.app.ui.components.SuggestionChip
 import com.intentlauncher.app.ui.theme.BackgroundBottom
@@ -80,7 +85,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * The entire first screen: clock, one question, one input, one action.
+ * The entire first screen: clock, one question, one input, one action, plus
+ * compact recent/frequent shortcuts once the optional memory is enabled.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,9 +97,16 @@ fun IntentScreen(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onSuggestionClick: (Suggestion) -> Unit,
+    onRecentActionClick: (ActionRecord) -> Unit,
+    onCandidateSelected: (InstalledApp) -> Unit,
     onNearbyAppClick: (InstalledApp) -> Unit,
     onSearchInstead: () -> Unit,
     onOpenPlayStore: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onCloseSettings: () -> Unit,
+    onMemoryToggle: (Boolean) -> Unit,
+    onClearRecent: () -> Unit,
+    onClearAll: () -> Unit,
     onSetDefaultClick: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onDismissRoleNotice: () -> Unit,
@@ -109,9 +122,10 @@ fun IntentScreen(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Re-focus when the launcher is re-opened (e.g. "Search Google" suggestion).
-    LaunchedEffect(state.focusRequest) {
-        if (state.focusRequest > 0) {
+    // Re-focus when the launcher is re-opened, a chip pre-fills the field, or
+    // settings close.
+    LaunchedEffect(state.focusRequest, state.settingsOpen) {
+        if (state.focusRequest > 0 && !state.settingsOpen) {
             runCatching { focusRequester.requestFocus() }
             keyboard?.show()
         }
@@ -122,131 +136,181 @@ fun IntentScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BackgroundTop, BackgroundMid, BackgroundBottom)))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-        ) {
-            Spacer(Modifier.height(16.dp))
-
-            HeaderRow(
-                clockText = clockText,
-                showSetup = !isDefaultLauncher,
-                onSetDefaultClick = onSetDefaultClick,
+        if (state.settingsOpen) {
+            SettingsScreen(
+                state = state,
+                onMemoryToggle = onMemoryToggle,
+                onClearRecent = onClearRecent,
+                onClearAll = onClearAll,
+                onDone = onCloseSettings,
             )
-
-            AnimatedVisibility(visible = roleNotice != null) {
-                RoleNotice(
-                    text = roleNotice.orEmpty(),
-                    onOpenSettings = onOpenHomeSettings,
-                    onDismiss = onDismissRoleNotice,
-                )
-            }
-
-            Spacer(Modifier.height(64.dp))
-
-            Text(
-                text = "What's your intention?",
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = "What did you unlock your phone to do?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(32.dp))
-
-            IntentionField(
-                value = state.query,
-                onValueChange = onQueryChange,
-                onSubmit = onSubmit,
-                focusRequester = focusRequester,
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            Button(
-                onClick = {
-                    keyboard?.hide()
-                    onSubmit()
-                },
-                enabled = state.query.isNotBlank(),
+        } else {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                ),
-                contentPadding = PaddingValues(horizontal = 24.dp),
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
             ) {
-                Text(
-                    text = "Continue",
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
+                Spacer(Modifier.height(16.dp))
+
+                HeaderRow(
+                    clockText = clockText,
+                    showSetup = !isDefaultLauncher,
+                    onSetDefaultClick = onSetDefaultClick,
+                    onOpenSettings = onOpenSettings,
                 )
-            }
 
-            AnimatedVisibility(
-                visible = state.feedback != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                val feedback = state.feedback
-                if (feedback != null) {
-                    FeedbackPanel(
-                        feedback = feedback,
-                        nearbyApps = state.nearbyApps,
-                        onSearchInstead = onSearchInstead,
-                        onOpenPlayStore = onOpenPlayStore,
-                        onNearbyAppClick = onNearbyAppClick,
-                        modifier = Modifier.padding(top = 18.dp),
+                AnimatedVisibility(visible = roleNotice != null) {
+                    RoleNotice(
+                        text = roleNotice.orEmpty(),
+                        onOpenSettings = onOpenHomeSettings,
+                        onDismiss = onDismissRoleNotice,
                     )
                 }
-            }
 
-            Spacer(Modifier.height(36.dp))
+                Spacer(Modifier.height(56.dp))
 
-            Text(
-                text = "SUGGESTED",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
+                Text(
+                    text = "What's your intention?",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                state.suggestions.forEach { suggestion ->
-                    SuggestionChip(
-                        text = suggestion.label,
-                        onClick = { onSuggestionClick(suggestion) },
+                Text(
+                    text = "What did you unlock your phone to do?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(32.dp))
+
+                IntentionField(
+                    value = state.query,
+                    onValueChange = onQueryChange,
+                    onSubmit = onSubmit,
+                    focusRequester = focusRequester,
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Button(
+                    onClick = {
+                        keyboard?.hide()
+                        onSubmit()
+                    },
+                    enabled = state.query.isNotBlank(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 24.dp),
+                ) {
+                    Text(
+                        text = "Continue",
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
                     )
                 }
+
+                AnimatedVisibility(
+                    visible = state.feedback != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val feedback = state.feedback
+                    if (feedback != null) {
+                        FeedbackPanel(
+                            feedback = feedback,
+                            nearbyApps = state.nearbyApps,
+                            onSearchInstead = onSearchInstead,
+                            onOpenPlayStore = onOpenPlayStore,
+                            onNearbyAppClick = onNearbyAppClick,
+                            onCandidateSelected = onCandidateSelected,
+                            modifier = Modifier.padding(top = 18.dp),
+                        )
+                    }
+                }
+
+                if (state.memoryEnabled && state.recentActions.isNotEmpty()) {
+                    Spacer(Modifier.height(26.dp))
+                    SectionLabel("RECENT")
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        state.recentActions.forEach { record ->
+                            ActionShortcutChip(
+                                record = record,
+                                onClick = { onRecentActionClick(record) },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
+
+                SectionLabel("SUGGESTED")
+                Spacer(Modifier.height(10.dp))
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    state.suggestions.forEach { suggestion ->
+                        SuggestionChip(
+                            text = suggestion.label,
+                            onClick = { onSuggestionClick(suggestion) },
+                            leadingIcon = suggestion.iconPackage?.let { packageName ->
+                                {
+                                    AppIcon(
+                                        packageName = packageName,
+                                        label = suggestion.label,
+                                        size = 18.dp,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+
+                if (state.memoryEnabled && state.frequentActions.isNotEmpty()) {
+                    Spacer(Modifier.height(26.dp))
+                    SectionLabel("FREQUENT")
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        state.frequentActions.forEach { record ->
+                            ActionShortcutChip(
+                                record = record,
+                                onClick = { onRecentActionClick(record) },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(36.dp))
+
+                Text(
+                    text = "Runs on-device. No cloud AI.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                )
+
+                Spacer(Modifier.height(28.dp))
             }
-
-            Spacer(Modifier.height(40.dp))
-
-            Text(
-                text = "Runs on-device. No cloud AI.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            )
-
-            Spacer(Modifier.height(28.dp))
         }
     }
 }
@@ -256,6 +320,7 @@ private fun HeaderRow(
     clockText: String,
     showSetup: Boolean,
     onSetDefaultClick: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -285,8 +350,48 @@ private fun HeaderRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+            Spacer(Modifier.width(4.dp))
+        }
+
+        TextButton(
+            onClick = onOpenSettings,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            )
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+    )
+}
+
+@Composable
+private fun ActionShortcutChip(
+    record: ActionRecord,
+    onClick: () -> Unit,
+) {
+    val destination = record.destination
+    SuggestionChip(
+        text = destination.label,
+        onClick = onClick,
+        leadingIcon = {
+            AppIcon(
+                packageName = destination.id.takeIf { destination.kind == ActionKind.APP },
+                label = destination.label,
+                size = 18.dp,
+            )
+        },
+    )
 }
 
 @Composable
@@ -421,17 +526,95 @@ private fun rememberClockText(formatter: DateTimeFormatter): String {
 @Preview(showBackground = true, backgroundColor = 0xFF08090B)
 @Composable
 private fun IntentScreenPreview() {
+    val recent = listOf(
+        ActionRecord(
+            destination = ActionDestination(ActionKind.APP, "com.google.android.youtube", "YouTube"),
+            lastUsedAt = 3L,
+            count = 4,
+        ),
+        ActionRecord(
+            destination = ActionDestination(
+                kind = ActionKind.WEB_SEARCH,
+                id = "google_search",
+                label = "Google Search",
+            ),
+            lastUsedAt = 2L,
+            count = 1,
+        ),
+    )
     IntentLauncherTheme {
         IntentScreen(
-            state = IntentUiState(),
-            isDefaultLauncher = false,
+            state = IntentUiState(
+                query = "",
+                recentActions = recent,
+                memoryEnabled = true,
+                hasStoredHistory = true,
+            ),
+            isDefaultLauncher = true,
             roleNotice = null,
             onQueryChange = {},
             onSubmit = {},
             onSuggestionClick = {},
+            onRecentActionClick = {},
+            onCandidateSelected = {},
             onNearbyAppClick = {},
             onSearchInstead = {},
             onOpenPlayStore = {},
+            onOpenSettings = {},
+            onCloseSettings = {},
+            onMemoryToggle = {},
+            onClearRecent = {},
+            onClearAll = {},
+            onSetDefaultClick = {},
+            onOpenHomeSettings = {},
+            onDismissRoleNotice = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF08090B)
+@Composable
+private fun IntentScreenAmbiguousPreview() {
+    val candidates = listOf(
+        AppCandidate(
+            app = InstalledApp("com.google.android.apps.youtube.music", "YouTube Music"),
+            score = 580,
+            kind = com.intentlauncher.app.apps.MatchKind.TOKEN,
+            matchedTerm = "music",
+        ),
+        AppCandidate(
+            app = InstalledApp("com.voxtrona.music", "Music"),
+            score = 900,
+            kind = com.intentlauncher.app.apps.MatchKind.EXACT_LABEL,
+            matchedTerm = "music",
+        ),
+    )
+    IntentLauncherTheme {
+        IntentScreen(
+            state = IntentUiState(
+                query = "open music",
+                feedback = Feedback(
+                    message = "More than one app matches \"music\". Which one did you mean?",
+                    tone = FeedbackTone.INFO,
+                    searchQuery = "music",
+                    candidates = candidates,
+                ),
+            ),
+            isDefaultLauncher = true,
+            roleNotice = null,
+            onQueryChange = {},
+            onSubmit = {},
+            onSuggestionClick = {},
+            onRecentActionClick = {},
+            onCandidateSelected = {},
+            onNearbyAppClick = {},
+            onSearchInstead = {},
+            onOpenPlayStore = {},
+            onOpenSettings = {},
+            onCloseSettings = {},
+            onMemoryToggle = {},
+            onClearRecent = {},
+            onClearAll = {},
             onSetDefaultClick = {},
             onOpenHomeSettings = {},
             onDismissRoleNotice = {},

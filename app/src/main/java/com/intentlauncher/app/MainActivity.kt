@@ -60,7 +60,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            IntentLauncherTheme {                val state by viewModel.state.collectAsStateWithLifecycle()
+            IntentLauncherTheme {
+                val state by viewModel.state.collectAsStateWithLifecycle()
 
                 IntentScreen(
                     state = state,
@@ -69,9 +70,16 @@ class MainActivity : ComponentActivity() {
                     onQueryChange = viewModel::onQueryChange,
                     onSubmit = viewModel::onSubmit,
                     onSuggestionClick = viewModel::onSuggestionClick,
+                    onRecentActionClick = viewModel::onRecentActionClick,
+                    onCandidateSelected = viewModel::onCandidateSelected,
                     onNearbyAppClick = viewModel::onNearbyAppClick,
                     onSearchInstead = viewModel::onSearchInstead,
                     onOpenPlayStore = viewModel::onOpenPlayStore,
+                    onOpenSettings = viewModel::onOpenSettings,
+                    onCloseSettings = viewModel::onCloseSettings,
+                    onMemoryToggle = viewModel::onMemoryToggle,
+                    onClearRecent = viewModel::onClearRecent,
+                    onClearAll = viewModel::onClearAll,
                     onSetDefaultClick = ::requestHomeRole,
                     onOpenHomeSettings = ::openHomeSettings,
                     onDismissRoleNotice = { roleNotice = null },

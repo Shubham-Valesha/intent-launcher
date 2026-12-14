@@ -2,6 +2,7 @@ package com.intentlauncher.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.ui.Feedback
 import com.intentlauncher.app.ui.FeedbackTone
@@ -35,6 +37,8 @@ import com.intentlauncher.app.ui.FeedbackTone
 /**
  * Shows the outcome of the last intention plus recovery options, so an unknown
  * request never leaves the user stuck.
+ *
+ * Ambiguous matches render a compact selection list instead of guessing.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,6 +48,7 @@ fun FeedbackPanel(
     onSearchInstead: () -> Unit,
     onOpenPlayStore: () -> Unit,
     onNearbyAppClick: (InstalledApp) -> Unit,
+    onCandidateSelected: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tint = when (feedback.tone) {
@@ -76,6 +81,18 @@ fun FeedbackPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                 )
+            }
+        }
+
+        if (feedback.candidates.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                feedback.candidates.take(MAX_CANDIDATES).forEach { candidate ->
+                    CandidateRow(
+                        candidate = candidate,
+                        onClick = { onCandidateSelected(candidate.app) },
+                    )
+                }
             }
         }
 
@@ -123,9 +140,62 @@ fun FeedbackPanel(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 nearbyApps.forEach { app ->
-                    SuggestionChip(text = app.label, onClick = { onNearbyAppClick(app) })
+                    SuggestionChip(
+                        text = app.label,
+                        onClick = { onNearbyAppClick(app) },
+                        leadingIcon = { AppIcon(app.packageName, app.label, size = 18.dp) },
+                    )
                 }
             }
+        }
+    }
+}
+
+/** One tappable row in the "which app did you mean?" list. */
+@Composable
+private fun CandidateRow(
+    candidate: AppCandidate,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                packageName = candidate.app.packageName,
+                label = candidate.app.label,
+                size = 30.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = candidate.app.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+                Text(
+                    text = candidate.app.packageName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "Open",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -152,3 +222,5 @@ private fun RecoveryButton(text: String, onClick: () -> Unit) {
         )
     }
 }
+
+private const val MAX_CANDIDATES = 6

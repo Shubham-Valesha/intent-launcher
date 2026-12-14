@@ -1,126 +1,118 @@
 package com.intentlauncher.app.execution
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.MediaStore
-import com.intentlauncher.app.apps.AppRepository
+import com.intentlauncher.app.apps.AppCatalog
+import com.intentlauncher.app.apps.AppResolution
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.intent.IntentParser
 import com.intentlauncher.app.intent.LauncherIntent
 import com.intentlauncher.app.intent.TextNormalizer
 
-/** Outcome of a single intention execution. */
-sealed interface ExecutionResult {
-
-    data class Launched(val message: String) : ExecutionResult
-
-    data class AppNotFound(
-        val query: String,
-        val nearbyApps: List<InstalledApp>,
-    ) : ExecutionResult
-
-    data class WebSearchFailed(val query: String) : ExecutionResult
-
-    data class Failure(val message: String) : ExecutionResult
-
-    data object UnknownIntention : ExecutionResult
+/**
+ * Platform side effects, isolated behind an interface so [ActionExecutor] stays
+ * pure Kotlin and can be tested without a device.
+ */
+interface ActionLauncher {
+    fun launchApp(app: InstalledApp): Boolean
+    fun openUrl(url: String): Boolean
+    fun findOnPlayStore(query: String): Boolean
+    fun openCamera(): Boolean
 }
 
 /**
- * Turns a parsed [LauncherIntent] into a real Android action.
- * All failures are reported as values — the executor never crashes the launcher.
+ * Turns a validated [LauncherIntent] into an action and a typed result.
+ *
+ * Responsibilities kept separate from parsing (IntentParser), resolution
+ * (AppResolver) and validation (ActionValidator).
  */
 class ActionExecutor(
-    context: Context,
-    private val appRepository: AppRepository,
+    private val catalog: AppCatalog,
+    private val launcher: ActionLauncher,
+    private val validator: ActionValidator = ActionValidator(),
 ) {
-    private val appContext: Context = context.applicationContext
 
-    fun execute(intent: LauncherIntent): ExecutionResult = when (intent) {
-        is LauncherIntent.OpenApplication -> openApplication(intent.appQuery)
-        is LauncherIntent.WebSearch -> searchWeb(intent.query)
-        LauncherIntent.Unknown -> ExecutionResult.UnknownIntention
-    }
+    fun execute(intent: LauncherIntent): ExecutionResult =
+        when (val validation = validator.validate(intent)) {
+            is ActionValidator.Result.Invalid ->
+                if (validation.reason == null) {
+                    ExecutionResult.UnknownIntention
+                } else {
+                    ExecutionResult.Failed(validation.reason)
+                }
+
+            is ActionValidator.Result.Valid -> when (val validated = validation.intent) {
+                is LauncherIntent.OpenApplication -> openApplication(validated.appQuery)
+                is LauncherIntent.WebSearch -> searchWeb(validated.query)
+                LauncherIntent.Unknown -> ExecutionResult.UnknownIntention
+            }
+        }
+
+    /** Used by suggestion/shortcut taps that already picked a concrete app. */
+    fun launchInstalledApp(app: InstalledApp): ExecutionResult =
+        if (launcher.launchApp(app)) {
+            ExecutionResult.Success(
+                message = "Opening ${app.label}",
+                destination = ActionDestination(ActionKind.APP, app.packageName, app.label),
+            )
+        } else {
+            ExecutionResult.Failed("Couldn't open ${app.label}. The app may be disabled.")
+        }
 
     fun searchWeb(query: String): ExecutionResult {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
 
-        val uri = Uri.parse(GOOGLE_SEARCH_ENDPOINT)
-            .buildUpon()
-            .appendQueryParameter("q", trimmed)
-            .build()
-
-        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-        return try {
-            appContext.startActivity(intent)
-            ExecutionResult.Launched("Searching Google for \"$trimmed\"")
-        } catch (error: ActivityNotFoundException) {
-            // Extremely rare (no browser installed). Try the raw form before failing.
-            val fallback = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("$GOOGLE_SEARCH_ENDPOINT?q=${Uri.encode(trimmed)}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { appContext.startActivity(fallback) }.isSuccess) {
-                ExecutionResult.Launched("Searching Google for \"$trimmed\"")
-            } else {
-                ExecutionResult.WebSearchFailed(trimmed)
-            }
-        } catch (error: Exception) {
-            ExecutionResult.Failure("Couldn't open the browser.")
+        val url = ActionUrls.googleSearch(trimmed)
+        return if (launcher.openUrl(url)) {
+            ExecutionResult.Success(
+                message = "Searching Google for \"$trimmed\"",
+                destination = ActionDestination(ActionKind.WEB_SEARCH, WEB_SEARCH_ID, WEB_SEARCH_LABEL),
+            )
+        } else {
+            ExecutionResult.Failed("No browser is available to search for \"$trimmed\".")
         }
     }
 
-    fun launchInstalledApp(app: InstalledApp): ExecutionResult =
-        if (appRepository.launch(app)) {
-            ExecutionResult.Launched("Opening ${app.label}")
-        } else {
-            ExecutionResult.Failure("Couldn't open ${app.label}. The app may be disabled.")
-        }
-
     /**
-     * Opens the store listing for an app that isn't installed. Tries the Play
-     * Store app first and falls back to the web listing, so the offer still
-     * works when the store client is missing.
+     * Opens the store listing for an app that isn't installed: Play Store app
+     * first, web listing as fallback. Not remembered as a destination.
      */
     fun searchPlayStore(query: String): ExecutionResult {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
 
-        val encoded = Uri.encode(trimmed)
-        val candidates = listOf(
-            Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$encoded&c=apps")),
-            Intent(Intent.ACTION_VIEW, Uri.parse("$PLAY_STORE_WEB_SEARCH$encoded&c=apps")),
-        )
-
-        for (intent in candidates) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { appContext.startActivity(intent) }.isSuccess) {
-                return ExecutionResult.Launched("Looking for \"$trimmed\" on the Play Store")
-            }
+        return if (launcher.findOnPlayStore(trimmed)) {
+            ExecutionResult.Success("Looking for \"$trimmed\" on the Play Store")
+        } else {
+            ExecutionResult.Failed("Couldn't open the Play Store.")
         }
-        return ExecutionResult.Failure("Couldn't open the Play Store.")
     }
 
     private fun openApplication(query: String): ExecutionResult {
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
 
-        val app = appRepository.resolve(trimmed)
-        if (app != null) return launchInstalledApp(app)
+        return when (val resolution = catalog.resolve(trimmed)) {
+            is AppResolution.ExactMatch -> launchInstalledApp(resolution.app)
+            is AppResolution.SingleMatch -> launchInstalledApp(resolution.app)
+            is AppResolution.Ambiguous ->
+                ExecutionResult.NeedsUserSelection(trimmed, resolution.candidates)
 
-        // "Take a photo" should still work even if the camera isn't in the launcher list.
-        if (isCameraQuery(trimmed)) {
-            if (openCamera()) return ExecutionResult.Launched("Opening camera")
+            is AppResolution.NotFound -> {
+                // Camera is often launchable through the system intent even when it
+                // isn't exposed as a normal launcher activity.
+                if (isCameraQuery(trimmed) && launcher.openCamera()) {
+                    ExecutionResult.Success(
+                        message = "Opening camera",
+                        destination = ActionDestination(ActionKind.CAMERA, CAMERA_ID, CAMERA_LABEL),
+                    )
+                } else {
+                    ExecutionResult.NotFound(
+                        query = trimmed,
+                        nearbyApps = resolution.nearby,
+                        offerPlayStore = !isCameraQuery(trimmed),
+                    )
+                }
+            }
         }
-
-        return ExecutionResult.AppNotFound(
-            query = trimmed,
-            nearbyApps = appRepository.searchNearby(trimmed),
-        )
     }
 
     private fun isCameraQuery(query: String): Boolean {
@@ -128,26 +120,11 @@ class ActionExecutor(
         return normalized in CAMERA_QUERIES || normalized.contains("camera")
     }
 
-    private fun openCamera(): Boolean {
-        val candidates = listOf(
-            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
-            Intent(MediaStore.ACTION_IMAGE_CAPTURE),
-        )
-        for (intent in candidates) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            val resolvable = runCatching {
-                appContext.packageManager.resolveActivity(intent, 0) != null
-            }.getOrDefault(false)
-            if (resolvable && runCatching { appContext.startActivity(intent) }.isSuccess) {
-                return true
-            }
-        }
-        return false
-    }
-
     companion object {
-        private const val GOOGLE_SEARCH_ENDPOINT = "https://www.google.com/search"
-        private const val PLAY_STORE_WEB_SEARCH = "https://play.google.com/store/search?q="
+        const val WEB_SEARCH_ID = "google_search"
+        const val WEB_SEARCH_LABEL = "Google Search"
+        const val CAMERA_ID = "system_camera"
+        const val CAMERA_LABEL = "Camera"
 
         private val CAMERA_QUERIES = setOf(
             "camera",

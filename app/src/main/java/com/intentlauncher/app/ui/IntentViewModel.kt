@@ -6,9 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.intentlauncher.app.apps.AppRepository
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.execution.ActionExecutor
+import com.intentlauncher.app.execution.ActionKind
+import com.intentlauncher.app.execution.AndroidActionLauncher
 import com.intentlauncher.app.execution.ExecutionResult
 import com.intentlauncher.app.intent.IntentParser
 import com.intentlauncher.app.intent.LauncherIntent
+import com.intentlauncher.app.memory.ActionRecord
+import com.intentlauncher.app.memory.LauncherMemory
+import com.intentlauncher.app.memory.MemoryPolicy
+import com.intentlauncher.app.memory.createLauncherMemory
+import com.intentlauncher.app.memory.recordIfSuccessful
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +25,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Single source of truth for the launcher screen. Keeps Compose dumb and makes
- * the whole flow (parse -> resolve -> execute -> report) testable and predictable.
+ * Single source of truth for the launcher screen.
+ *
+ * Parsing is pure, resolution lives in AppRepository/AppResolver, execution in
+ * ActionExecutor, and recent/frequent shortcuts in the optional LauncherMemory.
+ * The view model only coordinates those parts.
  */
 class IntentViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appRepository = AppRepository(application)
-    private val actionExecutor = ActionExecutor(application, appRepository)
+    private val actionExecutor = ActionExecutor(
+        catalog = appRepository,
+        launcher = AndroidActionLauncher(application, appRepository),
+    )
     private val intentParser = IntentParser()
+    private val memory: LauncherMemory = createLauncherMemory(application)
 
     private val _state = MutableStateFlow(IntentUiState())
     val state: StateFlow<IntentUiState> = _state.asStateFlow()
@@ -34,6 +48,18 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             withContext(Dispatchers.IO) { appRepository.loadLaunchableApps() }
             _state.update { it.copy(suggestions = buildSuggestions()) }
+        }
+        viewModelScope.launch {
+            memory.state.collect { remembered ->
+                _state.update { current ->
+                    current.copy(
+                        memoryEnabled = remembered.enabled,
+                        recentActions = MemoryPolicy.recent(remembered),
+                        frequentActions = MemoryPolicy.frequent(remembered),
+                        hasStoredHistory = remembered.records.isNotEmpty(),
+                    )
+                }
+            }
         }
     }
 
@@ -62,6 +88,42 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         submit(suggestion.query)
     }
 
+    /** The user picked one of several plausible apps. */
+    fun onCandidateSelected(app: InstalledApp) {
+        handle(actionExecutor.launchInstalledApp(app))
+    }
+
+    /** Tapping a recent/frequent shortcut. */
+    fun onRecentActionClick(record: ActionRecord) {
+        when (record.destination.kind) {
+            ActionKind.APP -> {
+                val app = appRepository.findApp(record.destination.id)
+                if (app != null) {
+                    handle(actionExecutor.launchInstalledApp(app))
+                } else {
+                    // Uninstalled since it was remembered.
+                    handle(
+                        ExecutionResult.NotFound(
+                            query = record.destination.label,
+                            offerPlayStore = true,
+                        )
+                    )
+                }
+            }
+
+            ActionKind.WEB_SEARCH -> _state.update {
+                it.copy(
+                    query = "Search ",
+                    feedback = null,
+                    nearbyApps = emptyList(),
+                    focusRequest = it.focusRequest + 1,
+                )
+            }
+
+            ActionKind.CAMERA -> submit("take a photo")
+        }
+    }
+
     fun onNearbyAppClick(app: InstalledApp) {
         handle(actionExecutor.launchInstalledApp(app))
     }
@@ -81,22 +143,53 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         handle(actionExecutor.searchPlayStore(query))
     }
 
+    fun onOpenSettings() {
+        _state.update { it.copy(settingsOpen = true, feedback = null) }
+    }
+
+    fun onCloseSettings() {
+        _state.update {
+            it.copy(settingsOpen = false, focusRequest = it.focusRequest + 1)
+        }
+    }
+
+    fun onMemoryToggle(enabled: Boolean) {
+        viewModelScope.launch { memory.setEnabled(enabled) }
+    }
+
+    fun onClearRecent() {
+        viewModelScope.launch { memory.clearRecent() }
+    }
+
+    fun onClearAll() {
+        viewModelScope.launch { memory.clearAll() }
+    }
+
     /** Called when the launcher is brought forward with the Home gesture/key. */
     fun resetForNewIntent() {
         _state.update { current ->
             IntentUiState(
                 suggestions = current.suggestions,
                 focusRequest = current.focusRequest + 1,
+                recentActions = current.recentActions,
+                frequentActions = current.frequentActions,
+                memoryEnabled = current.memoryEnabled,
+                hasStoredHistory = current.hasStoredHistory,
             )
         }
     }
 
     /**
-     * Back should clear the current question/result, never leave the user on a
-     * blank screen. Returns true when there was something to clear.
+     * Back closes settings or clears the current question/result. It never leaves
+     * the user on a blank screen. Returns true when there was something to clear.
      */
     fun clearTransientState(): Boolean {
         val current = _state.value
+        if (current.settingsOpen) {
+            _state.update { it.copy(settingsOpen = false) }
+            return true
+        }
+
         val hasState = current.query.isNotEmpty() ||
             current.feedback != null ||
             current.nearbyApps.isNotEmpty()
@@ -112,7 +205,9 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         val query = rawQuery.trim()
         if (query.isEmpty()) return
 
-        _state.update { it.copy(query = query, feedback = null, nearbyApps = emptyList()) }
+        _state.update {
+            it.copy(query = query, feedback = null, nearbyApps = emptyList())
+        }
         execute(intentParser.parse(query))
     }
 
@@ -130,37 +225,49 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun handle(result: ExecutionResult) {
         when (result) {
-            is ExecutionResult.Launched -> _state.update {
+            is ExecutionResult.Success -> {
+                _state.update {
+                    it.copy(
+                        query = "",
+                        nearbyApps = emptyList(),
+                        feedback = Feedback(result.message, FeedbackTone.SUCCESS),
+                    )
+                }
+                // Only successful destinations, and only while memory is enabled.
+                viewModelScope.launch { memory.recordIfSuccessful(result) }
+            }
+
+            is ExecutionResult.NeedsUserSelection -> _state.update {
                 it.copy(
-                    query = "",
                     nearbyApps = emptyList(),
-                    feedback = Feedback(result.message, FeedbackTone.SUCCESS),
+                    feedback = Feedback(
+                        message = "More than one app matches \"${result.query}\". " +
+                            "Which one did you mean?",
+                        tone = FeedbackTone.INFO,
+                        searchQuery = result.query,
+                        candidates = result.candidates,
+                    ),
                 )
             }
 
-            is ExecutionResult.AppNotFound -> _state.update {
+            is ExecutionResult.NotFound -> _state.update {
                 it.copy(
                     nearbyApps = result.nearbyApps,
                     feedback = Feedback(
                         message = "No app called \"${result.query}\" is installed.",
                         tone = FeedbackTone.ERROR,
                         offerSearch = true,
-                        offerPlayStore = true,
+                        offerPlayStore = result.offerPlayStore,
                         searchQuery = result.query,
                     ),
                 )
             }
 
-            is ExecutionResult.WebSearchFailed -> _state.update {
-                it.copy(
-                    feedback = Feedback(
-                        message = "No browser is available to search for \"${result.query}\".",
-                        tone = FeedbackTone.ERROR,
-                    )
-                )
+            is ExecutionResult.NeedsConfirmation -> _state.update {
+                it.copy(feedback = Feedback(result.message, FeedbackTone.INFO))
             }
 
-            is ExecutionResult.Failure -> _state.update {
+            is ExecutionResult.Failed -> _state.update {
                 it.copy(feedback = Feedback(result.message, FeedbackTone.ERROR))
             }
 
@@ -182,22 +289,9 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun buildSuggestions(): List<Suggestion> {
-        val available = IntentUiState.DEFAULT_SUGGESTIONS.filter { suggestion ->
-            suggestion.prefillOnly || when (val parsed = intentParser.parse(suggestion.query)) {
-                is LauncherIntent.OpenApplication -> appRepository.resolve(parsed.appQuery) != null
-                is LauncherIntent.WebSearch -> true
-                LauncherIntent.Unknown -> false
-            }
-        }
-
-        val appSuggestionCount = available.count { !it.prefillOnly }
-        if (appSuggestionCount >= 3) return available
-
-        val extras = appRepository.allApps()
-            .take(2)
-            .map { Suggestion("Open ${it.label}", "open ${it.label}") }
-
-        return (available + extras).distinctBy { it.label }
-    }
+    private fun buildSuggestions(): List<Suggestion> = SuggestionBuilder.build(
+        defaults = IntentUiState.DEFAULT_SUGGESTIONS,
+        parser = intentParser,
+        catalog = appRepository,
+    )
 }

@@ -15,6 +15,7 @@ object AppAliases {
         "youtube" to listOf("youtube", "com.google.android.youtube"),
         "yt" to listOf("youtube", "com.google.android.youtube"),
         "youtube music" to listOf("youtube music", "com.google.android.apps.youtube.music"),
+        "yt music" to listOf("youtube music", "com.google.android.apps.youtube.music"),
         "chrome" to listOf("chrome", "google chrome", "com.android.chrome"),
         "google chrome" to listOf("google chrome", "chrome", "com.android.chrome"),
         "browser" to listOf("chrome", "browser"),

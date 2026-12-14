@@ -62,12 +62,31 @@ no waiting.
 | `what is a black hole?` | Questions go straight to the web instead of dead-ending |
 | `best restaurants in Surat` | Research phrases search for what you typed |
 | `open an app you don't have` | Offers **Get it on Play Store** and **Search Google instead** |
+| `open music` | If several music apps are installed, asks which one instead of guessing |
 
 The engine is deliberately deterministic. It understands open verbs (`open`, `launch`, `start`,
 `watch`, `go to`), search verbs (`search`, `google`, `find`, `look up`), camera phrases, polite
-openers, and a curated alias table. Requests that only the web can satisfy — questions, writing,
-research — become a search for your exact words, so a clear intention never gets a shrug. Only
-genuinely ambiguous input resolves to **UNKNOWN**, and even then it never launches a random app.
+openers (`please`, `i need`, `i wanna`, …), and a curated alias table. Requests that only the web
+can satisfy — questions, writing, research — become a search for your exact words, so a clear
+intention never gets a shrug. Only genuinely ambiguous input resolves to **UNKNOWN**, and even then
+it never launches a random app.
+
+App matching is confidence-aware. A clear name (`WhatsApp`, `youtube music`) is an exact match and
+opens instantly. A reliable partial name (`whatsa`) is a single match. A generic word (`music`) that
+fits several installed apps becomes an **Ambiguous** result: the launcher shows the real apps with
+their icons and waits for one tap. Loose guesses never launch anything.
+
+## Memory (opt-in)
+
+Turn on **Settings → Remember recent actions** and the empty state gains up to five **RECENT**
+destinations and the three most-used apps. It is off by default, and the records it keeps are
+deliberately minimal: destination kind, package name (or `google_search`), display label, use count,
+and last-used time. **Typed intentions and search queries are never stored**, there is no cloud
+sync, and the whole store lives in one local DataStore file that is never backed up.
+
+**Clear recent history** removes recency but keeps how often you use an app; **Clear all stored
+history** removes everything. Turning memory off hides saved history without deleting it, so you can
+turn it back on or clear it explicitly.
 
 ## Why it feels different
 
@@ -82,31 +101,37 @@ genuinely ambiguous input resolves to **UNKNOWN**, and even then it never launch
 - **Fails honestly.** Missing app? Unclear request? You get a useful message plus a working way
   forward — **Get it on Play Store** or **Search Google instead** — never a dead end and never an
   unrelated launch.
+- **Asks instead of guessing.** When a word fits several apps, you see the matches with their real
+  icons and pick one. The launcher never silently chooses for you.
 
 ## How it works
 
 ```mermaid
 flowchart LR
     A["Intention text"] --> B["IntentParser<br/>deterministic rules"]
-    B -->|OPEN_APPLICATION| C["AppRepository<br/>score installed apps"]
+    B -->|OPEN_APPLICATION| C["AppResolver<br/>confidence-aware match"]
     B -->|WEB_SEARCH| D["Google search URL<br/>properly encoded"]
     B -->|UNKNOWN| E["Feedback panel<br/>+ recovery actions"]
-    C -->|match| F["Launch app"]
-    C -->|no match| E
+    C -->|Exact / Single| F["Launch app"]
+    C -->|Ambiguous| G["Choose an app<br/>icons + tap"]
+    C -->|NotFound| E
     E -->|tap| D
+    F --> H["Optional memory<br/>recent + frequent"]
 ```
 
 | Module | Responsibility |
 | --- | --- |
 | `intent/` | Pure Kotlin parser, normaliser, and typed `LauncherIntent` |
-| `apps/` | PackageManager discovery, alias table, fuzzy scoring, launching |
-| `execution/` | Turns an intent into a real action and returns typed results |
+| `apps/` | PackageManager discovery, alias table, confidence-aware `AppResolver`, launching |
+| `execution/` | `ActionValidator` + pure `ActionExecutor`, typed `ExecutionResult`, URL builders |
+| `memory/` | Opt-in DataStore memory, pure `MemoryPolicy`, opaque `MemoryCodec` |
 | `launcher/` | `RoleManager.ROLE_HOME`, settings fallback, role status |
-| `ui/` | Compose screen, view model, feedback panel, dark Material 3 theme |
+| `ui/` | Compose screen, view model, icons, suggestions, settings, dark Material 3 theme |
 
-Matching is score-based: exact package → package suffix → exact label → prefix → token overlap.
-A minimum score keeps loose guesses from launching the wrong thing, and camera phrases have a
-system-intent fallback when no camera app is in the launcher list.
+Resolution is tiered rather than a single fuzzy score: alias and exact label/package matches are
+definitive, prefix and full-token matches are reliable when unique, and weak partial matches never
+launch. The margin between the top two candidates decides ambiguity, so `WhatsApp` stays a clean
+match even with `WhatsApp Business` installed.
 
 ## Install
 
@@ -143,7 +168,7 @@ git clone https://github.com/Shubham-Valesha/intent-launcher.git
 cd intent-launcher
 
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # 23 JVM tests, no device needed
+./gradlew testDebugUnitTest    # 94 JVM tests, no device needed
 ```
 
 On Windows use `gradlew.bat`. The project uses Gradle 8.9 (wrapper included), AGP 8.7.3,
@@ -154,14 +179,17 @@ Kotlin 2.0.21, and the Compose BOM 2024.12.01.
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.intentlauncher.app/.MainActivity
+./gradlew connectedDebugAndroidTest   # 7 Compose UI tests on the connected device
 ```
 
 ## Privacy
 
 Intent Launcher has **no `INTERNET` permission**, no analytics SDK, no crash reporter, no
-`allowBackup`, and no background services. Intentions are parsed locally and never stored. A web
-search is handed to your default browser as a normal Google URL — the app itself never talks to the
-network.
+`allowBackup`, and no background services. Intentions are parsed locally and only kept in memory.
+An optional memory feature stores **destinations, not sentences**: package name, label, count, and
+timestamp in a single local DataStore file. Search queries are never written to disk, and clearing
+history removes them. A web search is handed to your default browser as a normal Google URL — the app
+itself never talks to the network.
 
 Package visibility is limited to launchable apps, Home handlers, HTTPS and Play Store viewers, and
 camera intents through the manifest’s `<queries>` element. See [SECURITY.md](SECURITY.md) for the
@@ -169,11 +197,16 @@ full model.
 
 ## Testing and quality
 
-- **27 unit tests** cover parsing, normalisation, politeness stripping, filler-only input, camera
-  phrases, search extraction, the web-request tier, and unknown handling.
-- **On-device verification** on a Nothing Phone 2 (Android 16 / API 36): app launches, encoded
-  searches, questions and writing requests, missing-app recovery through the Play Store, Back/Home
-  behaviour, keyboard autofocus, rotation, and the role setup/cancel flow.
+- **94 JVM unit tests** cover parsing, normalisation, politeness stripping, filler-only input,
+  camera phrases, search extraction, the web-request tier, app resolution tiers and ambiguity,
+  execution outcomes, URL encoding, memory policy/codec privacy, and suggestion filtering.
+- **7 Compose instrumentation tests** run on a device: main screen, ambiguous candidate selection,
+  empty/recent history, memory-off hiding, settings entry, and the settings controls.
+- **On-device verification** on a Nothing Phone 2 (Android 16 / API 36): the 0.2 home screen with
+  real icons, the Home role surviving an in-place update, plus the 0.1.x flows — encoded searches,
+  questions and writing requests, missing-app recovery through the Play Store, Back/Home behaviour,
+  keyboard autofocus, rotation, and the role setup/cancel flow. Ambiguity selection and the memory
+  states are covered by the instrumentation tests.
 - **GitHub Actions** builds the debug APK and runs the unit tests on every push and pull request.
 
 ## Project structure
@@ -181,12 +214,14 @@ full model.
 ```
 app/src/main/java/com/intentlauncher/app/
   MainActivity.kt              Home activity, role request, Back/Home behaviour
-  ui/                          Compose screen, view model, components, theme
+  ui/                          Compose screen, view model, icons, suggestions, settings, theme
   intent/                      IntentParser, TextNormalizer, LauncherIntent
-  apps/                        AppRepository, AppAliases, InstalledApp
-  execution/                   ActionExecutor + typed ExecutionResult
+  apps/                        AppResolver, AppRepository, AppAliases, InstalledApp
+  execution/                   ActionValidator, ActionExecutor, ExecutionResult, ActionLauncher
+  memory/                      LauncherMemory, MemoryPolicy, MemoryCodec, DataStore store
   launcher/                    LauncherRoleManager (ROLE_HOME)
-app/src/test/                  Pure JVM unit tests
+app/src/test/                  Pure JVM unit tests (94)
+app/src/androidTest/           Compose UI tests (7)
 docs/                          Banner, demo GIF, and real device screenshots
 ```
 
@@ -194,7 +229,7 @@ docs/                          Banner, demo GIF, and real device screenshots
 
 - [x] **0.1** — deterministic parser, app launch, Google search, Home role, fallbacks, tests
 - [x] **0.1.1** — web-request tier (questions, writing, research) and Play Store recovery
-- [ ] **0.2** — app icons on suggestions, recent and frequent intentions
+- [x] **0.2** — confidence-aware resolution, icons, opt-in recent/frequent memory, settings
 - [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
 - [ ] Localisation beyond English
 - [ ] Optional light theme / dynamic color

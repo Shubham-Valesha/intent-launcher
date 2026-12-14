@@ -1,13 +1,17 @@
 package com.intentlauncher.app.ui
 
+import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.memory.ActionRecord
 
-/** A one-tap example shown under the input field. */
+/** A compact chip under the input field. */
 data class Suggestion(
     val label: String,
     val query: String,
     /** When true the chip only pre-fills the input (used for "Search Google"). */
     val prefillOnly: Boolean = false,
+    /** Package whose real icon should be shown, when the chip is an app. */
+    val iconPackage: String? = null,
 )
 
 enum class FeedbackTone { SUCCESS, ERROR, INFO }
@@ -20,6 +24,8 @@ data class Feedback(
     /** The request was for an app that isn't installed, so offer the store. */
     val offerPlayStore: Boolean = false,
     val searchQuery: String = "",
+    /** Non-empty when the request matched several apps and the user must choose. */
+    val candidates: List<AppCandidate> = emptyList(),
 )
 
 data class IntentUiState(
@@ -29,6 +35,14 @@ data class IntentUiState(
     val suggestions: List<Suggestion> = DEFAULT_SUGGESTIONS,
     /** Incremented when the UI should focus the input again. */
     val focusRequest: Int = 0,
+    /** Recent destinations, only populated while memory is enabled. */
+    val recentActions: List<ActionRecord> = emptyList(),
+    /** Frequently opened destinations, only populated while memory is enabled. */
+    val frequentActions: List<ActionRecord> = emptyList(),
+    val memoryEnabled: Boolean = false,
+    /** True when records exist even though they may be hidden (memory off). */
+    val hasStoredHistory: Boolean = false,
+    val settingsOpen: Boolean = false,
 ) {
     companion object {
         val DEFAULT_SUGGESTIONS: List<Suggestion> = listOf(

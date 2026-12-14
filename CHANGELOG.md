@@ -8,10 +8,49 @@ All notable changes to this project are documented here. The format follows
 
 ### Planned
 
-- App icons on suggestion chips
-- Recent and frequent intentions on the empty state
 - Compound command support with disambiguation
 - Localisation beyond English
+
+## [0.2.0] - 2026-12-14
+
+The launcher now knows *how sure* it is. App matching is confidence-aware, ambiguous requests ask
+instead of guessing, suggestions show real icons, and an optional on-device memory brings back the
+apps you actually use.
+
+### Added
+
+- **Confidence-aware app resolution.** Every request resolves to `ExactMatch`, `SingleMatch`,
+  `Ambiguous`, or `NotFound`. `ExactMatch` launches immediately; `SingleMatch` requires a reliable
+  score; `Ambiguous` shows the matching apps with their icons so you tap the right one.
+- **Five execution statuses.** `SUCCESS`, `NEEDS_USER_SELECTION`, `NOT_FOUND`, `NEEDS_CONFIRMATION`,
+  and `FAILED` replace the old yes/no result, so recovery copy and memory only react to real
+  outcomes. `NEEDS_CONFIRMATION` is defined for future destructive actions and is never emitted yet.
+- **Real app icons** on suggestion chips and selection rows, loaded once per package with a monogram
+  fallback.
+- **Optional recent/frequent shortcuts.** Off by default. When enabled, the empty state lists up to
+  five recent destinations and the three most-used apps. Records contain only the package name, a
+  display label, a count, and a timestamp — never the typed sentence or a search query.
+- **Settings screen** with the memory toggle, **Clear recent history** (keeps aggregate frequency),
+  and **Clear all stored history** (keeps the toggle). Turning memory off hides history without
+  deleting it, and saved history is flagged in settings.
+- **Expectation matching suggestions.** Static chips that cannot work on the device are dropped and
+  replaced with installed apps, so the shortcut row is never dead.
+- **Better natural language.** `i need`, `i need to`, `i wanna`, `let me`, and `let's` are treated as
+  polite openers; `photograph`/`photographs`/`camera application` open the camera; vague targets such
+  as “something” or “anything” resolve to UNKNOWN instead of launching a random app.
+- **67 new JVM tests** (`AppResolver`, `ActionExecutor`, memory policy and codec, suggestion
+  builder, parser v2) plus **7 Compose instrumentation tests** for the screen, ambiguity list, and
+  memory states. The original 27 tests are unchanged: **94 JVM tests pass**.
+
+### Changed
+
+- `execution/` is now a pure `ActionExecutor` over a small `ActionLauncher` interface, with the
+  Android-specific launcher isolated in `AndroidActionLauncher`.
+- App resolution moved from string scores inside `AppRepository` into a dedicated `AppResolver`;
+  package-segment matches are treated as hints rather than exact names.
+- “music” alone is no longer aliased to a single app: when several music apps are installed the
+  launcher asks which one you meant.
+- Version is now 0.2.0 (versionCode 3).
 
 ## [0.1.1] - 2026-12-14
 

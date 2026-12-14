@@ -30,6 +30,9 @@ class IntentParser {
             if (target.isBlank()) return LauncherIntent.Unknown
 
             val normalizedTarget = TextNormalizer.normalize(target)
+            // "I want to watch something" names no app. Guessing here would
+            // launch an unrelated app, so stay honest and ask instead.
+            if (normalizedTarget in VAGUE_TARGETS) return LauncherIntent.Unknown
             if (normalizedTarget in CAMERA_TARGETS) {
                 return LauncherIntent.OpenApplication(CAMERA_TARGET)
             }
@@ -113,6 +116,9 @@ class IntentParser {
             "take a photo",
             "take photo",
             "take photos",
+            "take a photograph",
+            "take photograph",
+            "take photographs",
             "take a picture",
             "take picture",
             "take pictures",
@@ -122,6 +128,7 @@ class IntentParser {
             "snap a picture",
             "snap photo",
             "click a photo",
+            "click a photograph",
             "click a picture",
             "click photo",
             "shoot a photo",
@@ -130,11 +137,22 @@ class IntentParser {
             "open the camera",
             "open camera",
             "open camera app",
+            "open the camera app",
         )
 
         private val CAMERA_TARGETS = setOf(
             "camera", "camera app", "photos", "photo", "picture", "pictures",
             "selfie", "photograph", "dslr",
+        )
+
+        /** Placeholder words that name no app. Never resolve these to a launch. */
+        private val VAGUE_TARGETS = setOf(
+            "something",
+            "anything",
+            "everything",
+            "nothing",
+            "stuff",
+            "whatever",
         )
 
         /** Verbs that mean "bring an installed app to the foreground". */
