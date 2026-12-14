@@ -36,6 +36,11 @@ it either opens the right app or runs a Google search. No app drawer, no cloud A
 no waiting.
 
 <p align="center">
+  <img src="docs/demo.gif" width="300" alt="Typing open youtube music into Intent Launcher, tapping Continue, and YouTube Music opening">
+</p>
+<p align="center"><sub>Type it. It opens — no app drawer, no icons to hunt.</sub></p>
+
+<p align="center">
   <img src="docs/screenshots/home.png" width="255" alt="Intent Launcher home screen with the question What's your intention and four suggestion chips">
   &nbsp;&nbsp;
   <img src="docs/screenshots/unknown.png" width="255" alt="An unclear request stays on the launcher and offers Search Google instead">
@@ -182,7 +187,7 @@ app/src/main/java/com/intentlauncher/app/
   execution/                   ActionExecutor + typed ExecutionResult
   launcher/                    LauncherRoleManager (ROLE_HOME)
 app/src/test/                  Pure JVM unit tests
-docs/                          Banner and real device screenshots
+docs/                          Banner, demo GIF, and real device screenshots
 ```
 
 ## Roadmap
