@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-label="Intent Launcher icon">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#15180F"/>
+      <stop offset="1" stop-color="#0B0D08"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8FF63" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#D8FF63" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="114.5" stroke="url(#edge)" stroke-width="3"/>
+  <g transform="translate(-32 -32) scale(5.3333)">
+    <path d="M54 24C57.4 43.2 64.8 50.6 84 54C64.8 57.4 57.4 64.8 54 84C50.6 64.8 43.2 57.4 24 54C43.2 50.6 50.6 43.2 54 24Z" fill="#D8FF63"/>
+  </g>
+</svg>

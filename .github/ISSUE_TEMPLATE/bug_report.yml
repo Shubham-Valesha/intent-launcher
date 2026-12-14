@@ -1,0 +1,78 @@
+name: Bug report
+description: Something didn't launch, crashed, or behaved unexpectedly.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please keep it reproducible and remove personal data from logs.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the behaviour and what you expected instead.
+      placeholder: I typed "open camera" and ...
+    validations:
+      required: true
+
+  - type: input
+    id: intention
+    attributes:
+      label: Exact intention text
+      description: Copy the text you typed, including punctuation and capitalisation.
+      placeholder: "please open WhatsApp"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - App launch / matching
+        - Google search
+        - Unknown request or missing app
+        - Home role / setup
+        - Back, Home, or keyboard behaviour
+        - UI or visual issue
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: "Nothing Phone 2, Android 16 (API 36)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Intent Launcher version
+      description: Shown in Settings → Apps → Intent Launcher.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: Attach `adb logcat` output or a screenshot if available.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: This is not a security issue (those go through private reporting).
+          required: true

@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest a new capability or a better behaviour.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Intent Launcher is deliberately small. Features that keep it fast, local, and permission-free
+        are the easiest to accept.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the moment where the launcher gets in your way.
+      placeholder: When I unlock my phone to message someone, I still have to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should happen? Include example phrases if this affects the intent engine.
+      placeholder: |
+        "message Mom on WhatsApp" -> opens WhatsApp with Mom's chat
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This can be implemented deterministically on-device (no LLM or network API).
+          required: true
+        - label: This does not require a new Android permission, accessibility service, or overlay.
+          required: true

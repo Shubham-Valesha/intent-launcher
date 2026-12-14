@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Intent Launcher</title>
+  <desc id="desc">A dark banner with a lime sparkle and the words: Intent Launcher. Type what you want to do. It opens.</desc>
+
+  <defs>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 180) rotate(90) scale(460 560)">
+      <stop stop-color="#D8FF63" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#D8FF63" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="80" y1="120" x2="200" y2="240" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8FF63" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#D8FF63" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" fill="#0B0D08"/>
+  <rect width="1280" height="360" fill="url(#glow)"/>
+
+  <rect x="80.75" y="120.75" width="118.5" height="118.5" rx="28" fill="#141710" stroke="url(#edge)" stroke-width="1.5"/>
+  <g transform="translate(53.6 93.6) scale(1.6)">
+    <path d="M54 24C57.4 43.2 64.8 50.6 84 54C64.8 57.4 57.4 64.8 54 84C50.6 64.8 43.2 57.4 24 54C43.2 50.6 50.6 43.2 54 24Z" fill="#D8FF63"/>
+  </g>
+
+  <text x="240" y="173" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="62" font-weight="800" letter-spacing="-1.8" fill="#F5F7F0">Intent Launcher</text>
+  <text x="242" y="218" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="24" font-weight="400" fill="#A7B095">Type what you want to do. It opens.</text>
+
+  <g transform="translate(242 246)">
+    <rect width="132" height="32" rx="16" fill="#D8FF63" fill-opacity="0.08" stroke="#D8FF63" stroke-opacity="0.32"/>
+    <text x="66" y="21" text-anchor="middle" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#D8FF63">V0.1 · ANDROID</text>
+  </g>
+
+  <g opacity="0.55">
+    <g transform="translate(1014 58) scale(0.3)" opacity="0.8">
+      <path d="M54 24C57.4 43.2 64.8 50.6 84 54C64.8 57.4 57.4 64.8 54 84C50.6 64.8 43.2 57.4 24 54C43.2 50.6 50.6 43.2 54 24Z" fill="#D8FF63"/>
+    </g>
+    <g transform="translate(1160 244) scale(0.55)" opacity="0.35">
+      <path d="M54 24C57.4 43.2 64.8 50.6 84 54C64.8 57.4 57.4 64.8 54 84C50.6 64.8 43.2 57.4 24 54C43.2 50.6 50.6 43.2 54 24Z" fill="#D8FF63"/>
+    </g>
+    <g transform="translate(944 284) scale(0.2)" opacity="0.6">
+      <path d="M54 24C57.4 43.2 64.8 50.6 84 54C64.8 57.4 57.4 64.8 54 84C50.6 64.8 43.2 57.4 24 54C43.2 50.6 50.6 43.2 54 24Z" fill="#D8FF63"/>
+    </g>
+  </g>
+</svg>

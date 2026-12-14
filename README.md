@@ -1,0 +1,207 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Intent Launcher — type what you want to do. It opens." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml"><img alt="Build status" src="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml/badge.svg"></a>
+  <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-D8FF63">
+</p>
+
+<p align="center">
+  <b>Your phone has an app drawer. You have an intention.</b><br>
+  Intent Launcher replaces icon hunting with one question:<br>
+  <i>“What did you unlock your phone to do?”</i>
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="#build-from-source"><b>Build</b></a> ·
+  <a href="#roadmap"><b>Roadmap</b></a>
+</p>
+
+---
+
+## The idea
+
+Android home screens are filing cabinets: pages of icons, folders, and widgets. But you rarely
+wake your phone to *browse apps* — you wake it to **do one thing**. Open WhatsApp. Take a photo.
+Find out whether that restaurant is open.
+
+Intent Launcher is a home screen built around that moment. Type the intention in plain English and
+it either opens the right app or runs a Google search. No app drawer, no cloud AI, no account,
+no waiting.
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="255" alt="Intent Launcher home screen with the question What's your intention and four suggestion chips">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/unknown.png" width="255" alt="An unclear request stays on the launcher and offers Search Google instead">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/app-not-found.png" width="255" alt="A missing app is reported with a Search Google instead action">
+</p>
+<p align="center"><sub>The launcher · an unclear request · an app that isn’t installed</sub></p>
+
+## What you can type
+
+| You type | What happens |
+| --- | --- |
+| `Open YouTube` | Launches YouTube |
+| `open whatsapp` | Launches WhatsApp — case, articles, and “please” don’t matter |
+| `Take a photo` | Opens the camera (falls back to the system camera intent) |
+| `Search for AI news` | Opens Google with `q=AI news` in your default browser |
+| `google best restaurants in Surat` | Encoded Google search for `best restaurants in Surat` |
+| `I want to watch YouTube` | Understands the intent, launches YouTube |
+| `open spotify` | Says it isn’t installed, offers **Search Google instead** |
+| `write a poem about rain` | Never guesses an app; offers a one-tap search for those exact words |
+
+The engine is deliberately deterministic. It understands open verbs (`open`, `launch`, `start`,
+`watch`, `go to`), search verbs (`search`, `google`, `find`, `look up`), camera phrases, polite
+openers, and a curated alias table. Anything ambiguous resolves to **UNKNOWN**, never to a random
+app.
+
+## Why it feels different
+
+- **Intention, not navigation.** One field, always focused, ready before your thumb reaches the screen.
+- **100% on-device.** No LLM API, no backend, no analytics, no accounts. Airplane mode changes nothing.
+- **No permissions.** The manifest requests zero runtime permissions and does not use
+  `QUERY_ALL_PACKAGES`.
+- **Instant and predictable.** Pure Kotlin rules instead of network round-trips; the same input always
+  produces the same intent.
+- **Respects the Home contract.** Back never exits the launcher, pressing Home returns to a clean
+  question, and role cancellation degrades to a clear setup notice instead of a dead screen.
+- **Fails honestly.** Missing app? Unclear request? You get a useful message and a way forward,
+  never an unrelated launch.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Intention text"] --> B["IntentParser<br/>deterministic rules"]
+    B -->|OPEN_APPLICATION| C["AppRepository<br/>score installed apps"]
+    B -->|WEB_SEARCH| D["Google search URL<br/>properly encoded"]
+    B -->|UNKNOWN| E["Feedback panel<br/>+ recovery actions"]
+    C -->|match| F["Launch app"]
+    C -->|no match| E
+    E -->|tap| D
+```
+
+| Module | Responsibility |
+| --- | --- |
+| `intent/` | Pure Kotlin parser, normaliser, and typed `LauncherIntent` |
+| `apps/` | PackageManager discovery, alias table, fuzzy scoring, launching |
+| `execution/` | Turns an intent into a real action and returns typed results |
+| `launcher/` | `RoleManager.ROLE_HOME`, settings fallback, role status |
+| `ui/` | Compose screen, view model, feedback panel, dark Material 3 theme |
+
+Matching is score-based: exact package → package suffix → exact label → prefix → token overlap.
+A minimum score keeps loose guesses from launching the wrong thing, and camera phrases have a
+system-intent fallback when no camera app is in the launcher list.
+
+## Install
+
+### Download the APK
+
+1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
+2. Download `intent-launcher-0.1.0.apk`.
+3. Sideload it (the file manager will ask you to allow installs from that app), or:
+
+```bash
+adb install -r intent-launcher-0.1.0.apk
+```
+
+> Requires **Android 10 (API 29)** or newer. The release APK is a debug-signed build intended for
+> sideloading, not a Play Store build.
+
+### Make it your Home app
+
+Open **Intent Launcher** once and either:
+
+- tap **Set as Home app** and confirm the system prompt, or
+- go to **Settings → Apps → Default apps → Home app → Intent Launcher**.
+
+Once the role is held, press Home. That’s the whole setup — no account, no onboarding wizard.
+If you cancel the system prompt, the launcher stays usable and shows a direct link back to setup.
+
+## Build from source
+
+**Requirements:** JDK 17, Android SDK with platform 35 and build-tools 35.0.0. Point
+`local.properties` at the SDK (`sdk.dir=/path/to/android-sdk`).
+
+```bash
+git clone https://github.com/Shubham-Valesha/intent-launcher.git
+cd intent-launcher
+
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # 23 JVM tests, no device needed
+```
+
+On Windows use `gradlew.bat`. The project uses Gradle 8.9 (wrapper included), AGP 8.7.3,
+Kotlin 2.0.21, and the Compose BOM 2024.12.01.
+
+### Test on a device
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.intentlauncher.app/.MainActivity
+```
+
+## Privacy
+
+Intent Launcher has **no `INTERNET` permission**, no analytics SDK, no crash reporter, no
+`allowBackup`, and no background services. Intentions are parsed locally and never stored. A web
+search is handed to your default browser as a normal Google URL — the app itself never talks to the
+network.
+
+Package visibility is limited to launchable apps, Home handlers, HTTPS viewers, and camera intents
+through the manifest’s `<queries>` element. See [SECURITY.md](SECURITY.md) for the full model.
+
+## Testing and quality
+
+- **23 unit tests** cover parsing, normalisation, politeness stripping, filler-only input, camera
+  phrases, search extraction, and unknown handling.
+- **On-device verification** on a Nothing Phone 2 (Android 16 / API 36): app launches, encoded
+  searches, unknown and missing-app recovery, Back/Home behaviour, keyboard autofocus, rotation,
+  and the role setup/cancel flow.
+- **GitHub Actions** builds the debug APK and runs the unit tests on every push and pull request.
+
+## Project structure
+
+```
+app/src/main/java/com/intentlauncher/app/
+  MainActivity.kt              Home activity, role request, Back/Home behaviour
+  ui/                          Compose screen, view model, components, theme
+  intent/                      IntentParser, TextNormalizer, LauncherIntent
+  apps/                        AppRepository, AppAliases, InstalledApp
+  execution/                   ActionExecutor + typed ExecutionResult
+  launcher/                    LauncherRoleManager (ROLE_HOME)
+app/src/test/                  Pure JVM unit tests
+docs/                          Banner and real device screenshots
+```
+
+## Roadmap
+
+- [x] **0.1** — deterministic parser, app launch, Google search, Home role, fallbacks, tests
+- [ ] **0.2** — app icons on suggestions, recent and frequent intentions
+- [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
+- [ ] Localisation beyond English
+- [ ] Optional light theme / dynamic color
+
+Have a different idea for the next version? Open an issue — the roadmap is intentionally short.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first; it
+covers the branch/commit conventions, how to run tests, and the rule that the intent engine stays
+deterministic and offline. By participating you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Shubham Valesha
+
+---
+
+<p align="center"><sub>Built with Kotlin and Jetpack Compose. Runs on-device. No cloud AI.</sub></p>

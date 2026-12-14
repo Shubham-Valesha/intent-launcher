@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build
+.kotlin
+
+# Internal handoff notes, not part of the published project
+/REPORT.md
+
+# Signing material must never be committed
+*.jks
+*.keystore
+
+# Local tooling output
+*.hprof
+*.log
