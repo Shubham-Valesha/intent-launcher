@@ -42,6 +42,11 @@ apps you actually use.
   builder, parser v2) plus **7 Compose instrumentation tests** for the screen, ambiguity list, and
   memory states. The original 27 tests are unchanged: **94 JVM tests pass**.
 
+### Fixed
+
+- Submitting with the keyboard's Go action now dismisses the keyboard, so feedback, recovery
+  buttons and the ambiguity list are no longer covered.
+
 ### Changed
 
 - `execution/` is now a pure `ActionExecutor` over a small `ActionLauncher` interface, with the

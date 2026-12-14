@@ -138,11 +138,11 @@ match even with `WhatsApp Business` installed.
 ### Download the APK
 
 1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
-2. Download `intent-launcher-0.1.1.apk`.
+2. Download `intent-launcher-0.2.0.apk`.
 3. Sideload it (the file manager will ask you to allow installs from that app), or:
 
 ```bash
-adb install -r intent-launcher-0.1.1.apk
+adb install -r intent-launcher-0.2.0.apk
 ```
 
 > Requires **Android 10 (API 29)** or newer. The release APK is a debug-signed build intended for
