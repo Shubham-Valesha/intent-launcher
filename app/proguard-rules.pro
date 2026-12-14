@@ -1,1 +1,9 @@
-# No shrinking rules are required for version 0.1.
+# R8/ProGuard rules for Intent Launcher.
+#
+# The app uses no reflection-based app code, so no keep rules are required for
+# its own classes. AndroidX, Compose and DataStore ship their own consumer rules.
+
+# Keep file names and line numbers so release crash reports stay readable.
+# The deobfuscation mapping is written to app/build/outputs/mapping/release/.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

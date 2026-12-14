@@ -4,7 +4,6 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.Settings
 
 /**
@@ -15,12 +14,10 @@ import android.provider.Settings
 class LauncherRoleManager(context: Context) {
 
     private val appContext: Context = context.applicationContext
+
+    // RoleManager and ROLE_HOME exist on every supported version (minSdk 29).
     private val roleManager: RoleManager? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appContext.getSystemService(RoleManager::class.java)
-        } else {
-            null
-        }
+        appContext.getSystemService(RoleManager::class.java)
 
     fun isHomeRoleAvailable(): Boolean =
         runCatching { roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true }

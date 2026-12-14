@@ -4,6 +4,38 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Release signing material is supplied by the build environment (for example
+// a local shell or a protected CI secret store). Nothing is committed here and
+// credentials are never logged. If none are provided, assembleRelease still
+// builds an unsigned APK for verification.
+val releaseSigningKeys = listOf(
+    "INTENT_LAUNCHER_RELEASE_STORE_FILE",
+    "INTENT_LAUNCHER_RELEASE_STORE_PASSWORD",
+    "INTENT_LAUNCHER_RELEASE_KEY_ALIAS",
+    "INTENT_LAUNCHER_RELEASE_KEY_PASSWORD",
+)
+val releaseSigningValues: Map<String, String?> = releaseSigningKeys.associateWith { key ->
+    providers.environmentVariable(key).orNull?.takeIf { it.isNotBlank() }
+}
+val suppliedSigningKeys = releaseSigningValues.filterValues { it != null }.keys
+val releaseStoreFile: File? = releaseSigningValues["INTENT_LAUNCHER_RELEASE_STORE_FILE"]
+    ?.let { file(it) }
+
+if (suppliedSigningKeys.isNotEmpty()) {
+    val missing = releaseSigningKeys.filterNot { it in suppliedSigningKeys }
+    if (missing.isNotEmpty()) {
+        throw GradleException(
+            "Incomplete release signing configuration; missing environment variables: " +
+                missing.joinToString(", "),
+        )
+    }
+    if (releaseStoreFile == null || !releaseStoreFile.isFile) {
+        throw GradleException(
+            "INTENT_LAUNCHER_RELEASE_STORE_FILE does not point to a readable keystore file.",
+        )
+    }
+}
+
 android {
     namespace = "com.intentlauncher.app"
     compileSdk = 35
@@ -12,18 +44,33 @@ android {
         applicationId = "com.intentlauncher.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (suppliedSigningKeys.isNotEmpty()) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseSigningValues.getValue("INTENT_LAUNCHER_RELEASE_STORE_PASSWORD")
+                keyAlias = releaseSigningValues.getValue("INTENT_LAUNCHER_RELEASE_KEY_ALIAS")
+                keyPassword = releaseSigningValues.getValue("INTENT_LAUNCHER_RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (suppliedSigningKeys.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

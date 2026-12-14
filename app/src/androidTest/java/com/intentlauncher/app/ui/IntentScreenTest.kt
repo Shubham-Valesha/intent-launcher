@@ -36,6 +36,7 @@ class IntentScreenTest {
         state: IntentUiState,
         onCandidateSelected: (InstalledApp) -> Unit = {},
         onOpenSettings: () -> Unit = {},
+        onClearAll: () -> Unit = {},
     ) {
         compose.setContent {
             IntentLauncherTheme {
@@ -55,7 +56,7 @@ class IntentScreenTest {
                     onCloseSettings = {},
                     onMemoryToggle = {},
                     onClearRecent = {},
-                    onClearAll = {},
+                    onClearAll = onClearAll,
                     onSetDefaultClick = {},
                     onOpenHomeSettings = {},
                     onDismissRoleNotice = {},
@@ -186,5 +187,77 @@ class IntentScreenTest {
         compose.onNodeWithText("Remember recent actions").assertIsDisplayed()
         compose.onNodeWithText("Clear all stored history").assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsDisplayed()
+    }
+
+    private fun storedHistoryRecord() = ActionRecord(
+        destination = ActionDestination(
+            ActionKind.APP,
+            "com.google.android.youtube",
+            "YouTube",
+        ),
+        lastUsedAt = 1,
+        count = 1,
+    )
+
+    @Test
+    fun clearAllStoredHistoryAsksForConfirmation() {
+        var clearAllCalls = 0
+        render(
+            IntentUiState(
+                settingsOpen = true,
+                memoryEnabled = true,
+                recentActions = listOf(storedHistoryRecord()),
+                hasStoredHistory = true,
+            ),
+            onClearAll = { clearAllCalls++ },
+        )
+
+        compose.onNodeWithText("Clear all stored history").performClick()
+
+        compose.onNodeWithText("Clear all stored history?").assertIsDisplayed()
+        compose.onNodeWithText(
+            "This permanently removes every recent and frequent shortcut stored on this " +
+                "device. This cannot be undone."
+        ).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, clearAllCalls) }
+    }
+
+    @Test
+    fun cancellingClearAllKeepsHistory() {
+        var clearAllCalls = 0
+        render(
+            IntentUiState(
+                settingsOpen = true,
+                memoryEnabled = true,
+                recentActions = listOf(storedHistoryRecord()),
+                hasStoredHistory = true,
+            ),
+            onClearAll = { clearAllCalls++ },
+        )
+
+        compose.onNodeWithText("Clear all stored history").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+
+        compose.onNodeWithText("Clear all stored history?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, clearAllCalls) }
+    }
+
+    @Test
+    fun confirmingClearAllInvokesTheCallback() {
+        var clearAllCalls = 0
+        render(
+            IntentUiState(
+                settingsOpen = true,
+                memoryEnabled = true,
+                recentActions = listOf(storedHistoryRecord()),
+                hasStoredHistory = true,
+            ),
+            onClearAll = { clearAllCalls++ },
+        )
+
+        compose.onNodeWithText("Clear all stored history").performClick()
+        compose.onNodeWithText("Clear all").performClick()
+
+        compose.runOnIdle { assertEquals(1, clearAllCalls) }
     }
 }

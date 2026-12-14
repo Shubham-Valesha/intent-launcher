@@ -11,6 +11,40 @@ All notable changes to this project are documented here. The format follows
 - Compound command support with disambiguation
 - Localisation beyond English
 
+## [0.2.1] - 2026-12-14
+
+Stabilisation release. No changes to the core intent engine or the unlock experience; the focus is
+on richer aliases, a usable landscape layout, safer history clearing, and release engineering.
+
+### Added
+
+- **Google Photos** and **Google Calendar** aliases, with resolver tests covering both the explicit
+  phrases and the existing `photos` / `calendar` shortcuts.
+- **Landscape two-pane layout.** The question, input and Continue button stay on the left while
+  feedback, ambiguity candidates and suggestions are on the right. Each pane scrolls independently
+  above the keyboard. Portrait is unchanged.
+- **Confirmation before clearing all stored history.** The dialog states that the action cannot be
+  undone and offers Cancel.
+- **Release signing from external credentials** (`INTENT_LAUNCHER_RELEASE_*` environment variables).
+  No keystore, password or key is stored in the repository. If credentials are absent, release
+  builds produce an unsigned APK for verification.
+- **R8 and resource shrinking** for release builds, with readable line numbers retained in stack
+  traces and a generated deobfuscation mapping.
+
+### Changed
+
+- Version is now 0.2.1 (versionCode 4).
+- The CI workflow now also runs `lintDebug` and validates the release/R8 build, with a per-ref
+  concurrency group and a job timeout.
+
+### Fixed
+
+- Removed the redundant API-level guard around `RoleManager` (the app's minSdk is 29) and the
+  redundant `-v26` resource qualifier.
+- Removed the unused `launcher_foreground` colour resource.
+- Documented the remaining lint warnings, which are dependency-update notices retained for
+  compatibility during stabilisation.
+
 ## [0.2.0] - 2026-12-14
 
 The launcher now knows *how sure* it is. App matching is confidence-aware, ambiguous requests ask

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -41,6 +46,39 @@ fun SettingsScreen(
     onClearAll: () -> Unit,
     onDone: () -> Unit,
 ) {
+    var confirmClearAll by rememberSaveable { mutableStateOf(false) }
+
+    if (confirmClearAll) {
+        AlertDialog(
+            onDismissRequest = { confirmClearAll = false },
+            title = { Text(text = "Clear all stored history?") },
+            text = {
+                Text(
+                    text = "This permanently removes every recent and frequent shortcut " +
+                        "stored on this device. This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClearAll = false
+                        onClearAll()
+                    },
+                ) {
+                    Text(
+                        text = "Clear all",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearAll = false }) {
+                    Text(text = "Cancel")
+                }
+            },
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,7 +168,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(4.dp))
 
         TextButton(
-            onClick = onClearAll,
+            onClick = { confirmClearAll = true },
             enabled = state.hasStoredHistory,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
         ) {

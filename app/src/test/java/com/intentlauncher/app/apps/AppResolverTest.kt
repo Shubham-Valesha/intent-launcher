@@ -19,6 +19,9 @@ class AppResolverTest {
     private val music = app("com.voxtrona.music", "Music")
     private val chrome = app("com.android.chrome", "Chrome")
     private val maps = app("com.google.android.apps.maps", "Google Maps")
+    private val googlePhotos = app("com.google.android.apps.photos", "Photos")
+    private val gallery = app("com.android.gallery3d", "Gallery")
+    private val googleCalendar = app("com.google.android.calendar", "Calendar")
 
     private val installed = listOf(
         whatsApp,
@@ -151,5 +154,48 @@ class AppResolverTest {
         val result = resolver.resolve("whatsapp", duplicated)
         assertTrue(result is AppResolution.ExactMatch)
         assertEquals(whatsApp.packageName, (result as AppResolution.ExactMatch).app.packageName)
+    }
+
+    @Test
+    fun `google photos alias resolves the photos app even with a gallery installed`() {
+        val result = resolver.resolve("google photos", listOf(googlePhotos, gallery))
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(googlePhotos, exact.app)
+        assertEquals(MatchKind.ALIAS, exact.candidate.kind)
+    }
+
+    @Test
+    fun `photos alias still resolves the photos app when it is the only match`() {
+        val result = resolver.resolve("photos", listOf(googlePhotos))
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(googlePhotos, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `photos request is ambiguous when gallery is also installed`() {
+        val result = resolver.resolve("photos", listOf(googlePhotos, gallery))
+        assertTrue(result is AppResolution.Ambiguous)
+        val ambiguous = result as AppResolution.Ambiguous
+        assertEquals(
+            setOf(googlePhotos, gallery),
+            ambiguous.candidates.map { it.app }.toSet(),
+        )
+    }
+
+    @Test
+    fun `google calendar alias resolves the calendar app`() {
+        val result = resolver.resolve("google calendar", listOf(googleCalendar))
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(googleCalendar, exact.app)
+        assertEquals(MatchKind.ALIAS, exact.candidate.kind)
+    }
+
+    @Test
+    fun `calendar alias still resolves the calendar app`() {
+        val result = resolver.resolve("calendar", listOf(googleCalendar))
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(googleCalendar, (result as AppResolution.ExactMatch).app)
     }
 }

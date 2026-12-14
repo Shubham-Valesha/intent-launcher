@@ -138,15 +138,16 @@ match even with `WhatsApp Business` installed.
 ### Download the APK
 
 1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
-2. Download `intent-launcher-0.2.0.apk`.
+2. Download `intent-launcher-0.2.1.apk`.
 3. Sideload it (the file manager will ask you to allow installs from that app), or:
 
 ```bash
-adb install -r intent-launcher-0.2.0.apk
+adb install -r intent-launcher-0.2.1.apk
 ```
 
-> Requires **Android 10 (API 29)** or newer. The release APK is a debug-signed build intended for
-> sideloading, not a Play Store build.
+> Requires **Android 10 (API 29)** or newer. Published release APKs are signed with a maintainer
+> release key. Builds produced locally without the `INTENT_LAUNCHER_RELEASE_*` signing variables are
+> unsigned verification builds, not installable release packages.
 
 ### Make it your Home app
 
@@ -168,11 +169,30 @@ git clone https://github.com/Shubham-Valesha/intent-launcher.git
 cd intent-launcher
 
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # 94 JVM tests, no device needed
+./gradlew testDebugUnitTest    # JVM tests, no device needed
 ```
 
 On Windows use `gradlew.bat`. The project uses Gradle 8.9 (wrapper included), AGP 8.7.3,
 Kotlin 2.0.21, and the Compose BOM 2024.12.01.
+
+### Release builds and signing
+
+Release builds enable R8 and resource shrinking. Signing credentials are read only from the build
+environment, so no keystore or password ever enters the repository:
+
+```bash
+export INTENT_LAUNCHER_RELEASE_STORE_FILE=/secure/path/intent-launcher-release.jks
+export INTENT_LAUNCHER_RELEASE_STORE_PASSWORD=...
+export INTENT_LAUNCHER_RELEASE_KEY_ALIAS=...
+export INTENT_LAUNCHER_RELEASE_KEY_PASSWORD=...
+
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk
+```
+
+All four variables must be supplied together; a partial configuration fails the build with the
+missing variable names. Without them, `assembleRelease` still builds an unsigned APK for R8 and
+packaging verification. The deobfuscation mapping is written to
+`app/build/outputs/mapping/release/mapping.txt`.
 
 ### Test on a device
 
@@ -197,17 +217,24 @@ full model.
 
 ## Testing and quality
 
-- **94 JVM unit tests** cover parsing, normalisation, politeness stripping, filler-only input,
-  camera phrases, search extraction, the web-request tier, app resolution tiers and ambiguity,
-  execution outcomes, URL encoding, memory policy/codec privacy, and suggestion filtering.
-- **7 Compose instrumentation tests** run on a device: main screen, ambiguous candidate selection,
-  empty/recent history, memory-off hiding, settings entry, and the settings controls.
-- **On-device verification** on a Nothing Phone 2 (Android 16 / API 36): the 0.2 home screen with
-  real icons, the Home role surviving an in-place update, plus the 0.1.x flows — encoded searches,
-  questions and writing requests, missing-app recovery through the Play Store, Back/Home behaviour,
-  keyboard autofocus, rotation, and the role setup/cancel flow. Ambiguity selection and the memory
-  states are covered by the instrumentation tests.
-- **GitHub Actions** builds the debug APK and runs the unit tests on every push and pull request.
+- **99 JVM unit tests** cover parsing, normalisation, politeness stripping, filler-only input,
+  camera phrases, search extraction, the web-request tier, app resolution tiers and ambiguity
+  (including the Google Photos and Google Calendar aliases), execution outcomes, URL encoding,
+  memory policy/codec privacy, and suggestion filtering.
+- **10 Compose instrumentation tests** run on a device: main screen, ambiguous candidate selection,
+  empty/recent history, memory-off hiding, settings entry, the settings controls, and the clear-all
+  confirmation (cancel and confirm paths).
+- **On-device verification** on a Nothing Phone 2 (Android 16 / API 36) plus Android 10 (API 29)
+  and Android 12 (API 31) emulators: the 0.2 home screen with real icons, the Home role surviving
+  an in-place update, the landscape two-pane layout in portrait and landscape, keyboard-open
+  usability, plus the 0.1.x flows —
+  encoded searches, questions and writing requests, missing-app recovery through the Play Store,
+  Back/Home behaviour, keyboard autofocus, rotation, and the role setup/cancel flow. Ambiguity
+  selection, the memory states, and clear-all confirmation are covered by the instrumentation tests.
+- **GitHub Actions** runs the unit tests and lint, then builds the debug and R8 release APKs on every
+  push and pull request.
+- The remaining lint notices are dependency-update warnings (Android Gradle Plugin, Compose BOM and
+  DataStore) retained for compatibility; `lintDebug` reports zero errors and no code warnings.
 
 ## Project structure
 
@@ -220,8 +247,8 @@ app/src/main/java/com/intentlauncher/app/
   execution/                   ActionValidator, ActionExecutor, ExecutionResult, ActionLauncher
   memory/                      LauncherMemory, MemoryPolicy, MemoryCodec, DataStore store
   launcher/                    LauncherRoleManager (ROLE_HOME)
-app/src/test/                  Pure JVM unit tests (94)
-app/src/androidTest/           Compose UI tests (7)
+app/src/test/                  Pure JVM unit tests (99)
+app/src/androidTest/           Compose UI tests (10)
 docs/                          Banner, demo GIF, and real device screenshots
 ```
 

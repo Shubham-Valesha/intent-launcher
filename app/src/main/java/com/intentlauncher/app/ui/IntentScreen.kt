@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -145,179 +147,308 @@ fun IntentScreen(
                 onDone = onCloseSettings,
             )
         } else {
-            Column(
+            val submitIntention = {
+                // The IME action and keyboard Enter both submit; hide the
+                // keyboard so feedback and candidates are not covered.
+                keyboard?.hide()
+                onSubmit()
+            }
+
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.systemBars)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
+                    .imePadding(),
             ) {
-                Spacer(Modifier.height(16.dp))
+                if (maxWidth > maxHeight) {
+                    // Landscape: keep the question and the results/suggestions
+                    // side by side so both stay usable above the keyboard.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 16.dp),
+                        ) {
+                            HeaderRow(
+                                clockText = clockText,
+                                showSetup = !isDefaultLauncher,
+                                onSetDefaultClick = onSetDefaultClick,
+                                onOpenSettings = onOpenSettings,
+                            )
 
-                HeaderRow(
-                    clockText = clockText,
-                    showSetup = !isDefaultLauncher,
-                    onSetDefaultClick = onSetDefaultClick,
-                    onOpenSettings = onOpenSettings,
-                )
+                            AnimatedVisibility(visible = roleNotice != null) {
+                                RoleNotice(
+                                    text = roleNotice.orEmpty(),
+                                    onOpenSettings = onOpenHomeSettings,
+                                    onDismiss = onDismissRoleNotice,
+                                )
+                            }
 
-                AnimatedVisibility(visible = roleNotice != null) {
-                    RoleNotice(
-                        text = roleNotice.orEmpty(),
-                        onOpenSettings = onOpenHomeSettings,
-                        onDismiss = onDismissRoleNotice,
-                    )
-                }
+                            Spacer(Modifier.height(24.dp))
 
-                Spacer(Modifier.height(56.dp))
+                            QuestionSection(
+                                state = state,
+                                onQueryChange = onQueryChange,
+                                onSubmit = submitIntention,
+                                focusRequester = focusRequester,
+                                compact = true,
+                            )
+                        }
 
-                Text(
-                    text = "What's your intention?",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                        Column(
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 16.dp),
+                        ) {
+                            FeedbackSection(
+                                state = state,
+                                compact = true,
+                                onSearchInstead = onSearchInstead,
+                                onOpenPlayStore = onOpenPlayStore,
+                                onNearbyAppClick = onNearbyAppClick,
+                                onCandidateSelected = onCandidateSelected,
+                            )
 
-                Spacer(Modifier.height(12.dp))
+                            ShortcutsAndSuggestions(
+                                state = state,
+                                compact = true,
+                                onRecentActionClick = onRecentActionClick,
+                                onSuggestionClick = onSuggestionClick,
+                            )
+                        }
+                    }
+                } else {
+                    // Portrait: unchanged single-column unlock experience.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Spacer(Modifier.height(16.dp))
 
-                Text(
-                    text = "What did you unlock your phone to do?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        HeaderRow(
+                            clockText = clockText,
+                            showSetup = !isDefaultLauncher,
+                            onSetDefaultClick = onSetDefaultClick,
+                            onOpenSettings = onOpenSettings,
+                        )
 
-                Spacer(Modifier.height(32.dp))
+                        AnimatedVisibility(visible = roleNotice != null) {
+                            RoleNotice(
+                                text = roleNotice.orEmpty(),
+                                onOpenSettings = onOpenHomeSettings,
+                                onDismiss = onDismissRoleNotice,
+                            )
+                        }
 
-                IntentionField(
-                    value = state.query,
-                    onValueChange = onQueryChange,
-                    onSubmit = {
-                        // The IME action submits as well; hide the keyboard so
-                        // feedback and candidate lists are not covered.
-                        keyboard?.hide()
-                        onSubmit()
-                    },
-                    focusRequester = focusRequester,
-                )
+                        Spacer(Modifier.height(56.dp))
 
-                Spacer(Modifier.height(14.dp))
+                        QuestionSection(
+                            state = state,
+                            onQueryChange = onQueryChange,
+                            onSubmit = submitIntention,
+                            focusRequester = focusRequester,
+                            compact = false,
+                        )
 
-                Button(
-                    onClick = {
-                        keyboard?.hide()
-                        onSubmit()
-                    },
-                    enabled = state.query.isNotBlank(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    ),
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                ) {
-                    Text(
-                        text = "Continue",
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = state.feedback != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    val feedback = state.feedback
-                    if (feedback != null) {
-                        FeedbackPanel(
-                            feedback = feedback,
-                            nearbyApps = state.nearbyApps,
+                        FeedbackSection(
+                            state = state,
+                            compact = false,
                             onSearchInstead = onSearchInstead,
                             onOpenPlayStore = onOpenPlayStore,
                             onNearbyAppClick = onNearbyAppClick,
                             onCandidateSelected = onCandidateSelected,
-                            modifier = Modifier.padding(top = 18.dp),
                         )
-                    }
-                }
 
-                if (state.memoryEnabled && state.recentActions.isNotEmpty()) {
-                    Spacer(Modifier.height(26.dp))
-                    SectionLabel("RECENT")
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        state.recentActions.forEach { record ->
-                            ActionShortcutChip(
-                                record = record,
-                                onClick = { onRecentActionClick(record) },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(28.dp))
-
-                SectionLabel("SUGGESTED")
-                Spacer(Modifier.height(10.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    state.suggestions.forEach { suggestion ->
-                        SuggestionChip(
-                            text = suggestion.label,
-                            onClick = { onSuggestionClick(suggestion) },
-                            leadingIcon = suggestion.iconPackage?.let { packageName ->
-                                {
-                                    AppIcon(
-                                        packageName = packageName,
-                                        label = suggestion.label,
-                                        size = 18.dp,
-                                    )
-                                }
-                            },
+                        ShortcutsAndSuggestions(
+                            state = state,
+                            compact = false,
+                            onRecentActionClick = onRecentActionClick,
+                            onSuggestionClick = onSuggestionClick,
                         )
+
+                        Spacer(Modifier.height(28.dp))
                     }
                 }
-
-                if (state.memoryEnabled && state.frequentActions.isNotEmpty()) {
-                    Spacer(Modifier.height(26.dp))
-                    SectionLabel("FREQUENT")
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        state.frequentActions.forEach { record ->
-                            ActionShortcutChip(
-                                record = record,
-                                onClick = { onRecentActionClick(record) },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(36.dp))
-
-                Text(
-                    text = "Runs on-device. No cloud AI.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                )
-
-                Spacer(Modifier.height(28.dp))
             }
         }
     }
+}
+
+@Composable
+private fun QuestionSection(
+    state: IntentUiState,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    focusRequester: FocusRequester,
+    compact: Boolean,
+) {
+    Text(
+        text = "What's your intention?",
+        style = if (compact) {
+            MaterialTheme.typography.displaySmall.copy(fontSize = 28.sp, lineHeight = 33.sp)
+        } else {
+            MaterialTheme.typography.displaySmall
+        },
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    Text(
+        text = "What did you unlock your phone to do?",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Spacer(Modifier.height(if (compact) 20.dp else 32.dp))
+
+    IntentionField(
+        value = state.query,
+        onValueChange = onQueryChange,
+        onSubmit = onSubmit,
+        focusRequester = focusRequester,
+    )
+
+    Spacer(Modifier.height(14.dp))
+
+    Button(
+        onClick = onSubmit,
+        enabled = state.query.isNotBlank(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (compact) 52.dp else 56.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp),
+    ) {
+        Text(
+            text = "Continue",
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
+        )
+    }
+}
+
+@Composable
+private fun FeedbackSection(
+    state: IntentUiState,
+    compact: Boolean,
+    onSearchInstead: () -> Unit,
+    onOpenPlayStore: () -> Unit,
+    onNearbyAppClick: (InstalledApp) -> Unit,
+    onCandidateSelected: (InstalledApp) -> Unit,
+) {
+    AnimatedVisibility(
+        visible = state.feedback != null,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        val feedback = state.feedback
+        if (feedback != null) {
+            FeedbackPanel(
+                feedback = feedback,
+                nearbyApps = state.nearbyApps,
+                onSearchInstead = onSearchInstead,
+                onOpenPlayStore = onOpenPlayStore,
+                onNearbyAppClick = onNearbyAppClick,
+                onCandidateSelected = onCandidateSelected,
+                modifier = Modifier.padding(top = if (compact) 0.dp else 18.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShortcutsAndSuggestions(
+    state: IntentUiState,
+    compact: Boolean,
+    onRecentActionClick: (ActionRecord) -> Unit,
+    onSuggestionClick: (Suggestion) -> Unit,
+) {
+    if (state.memoryEnabled && state.recentActions.isNotEmpty()) {
+        Spacer(Modifier.height(if (compact) 18.dp else 26.dp))
+        SectionLabel("RECENT")
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            state.recentActions.forEach { record ->
+                ActionShortcutChip(
+                    record = record,
+                    onClick = { onRecentActionClick(record) },
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(if (compact) 22.dp else 28.dp))
+
+    SectionLabel("SUGGESTED")
+    Spacer(Modifier.height(10.dp))
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        state.suggestions.forEach { suggestion ->
+            SuggestionChip(
+                text = suggestion.label,
+                onClick = { onSuggestionClick(suggestion) },
+                leadingIcon = suggestion.iconPackage?.let { packageName ->
+                    {
+                        AppIcon(
+                            packageName = packageName,
+                            label = suggestion.label,
+                            size = 18.dp,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    if (state.memoryEnabled && state.frequentActions.isNotEmpty()) {
+        Spacer(Modifier.height(if (compact) 18.dp else 26.dp))
+        SectionLabel("FREQUENT")
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            state.frequentActions.forEach { record ->
+                ActionShortcutChip(
+                    record = record,
+                    onClick = { onRecentActionClick(record) },
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(if (compact) 24.dp else 36.dp))
+
+    Text(
+        text = "Runs on-device. No cloud AI.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+    )
 }
 
 @Composable
