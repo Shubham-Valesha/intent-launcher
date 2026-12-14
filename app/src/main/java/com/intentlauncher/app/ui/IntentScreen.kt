@@ -192,7 +192,12 @@ fun IntentScreen(
                 IntentionField(
                     value = state.query,
                     onValueChange = onQueryChange,
-                    onSubmit = onSubmit,
+                    onSubmit = {
+                        // The IME action submits as well; hide the keyboard so
+                        // feedback and candidate lists are not covered.
+                        keyboard?.hide()
+                        onSubmit()
+                    },
                     focusRequester = focusRequester,
                 )
 
