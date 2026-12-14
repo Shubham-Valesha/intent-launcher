@@ -13,6 +13,31 @@ All notable changes to this project are documented here. The format follows
 - Compound command support with disambiguation
 - Localisation beyond English
 
+## [0.1.1] - 2026-12-14
+
+Fixed the two dead ends users hit most: a clear request the launcher could not perform, and a
+request for an app that isn't installed.
+
+### Fixed
+
+- **"write a poem about rain" was answered with "I'm not sure what you meant."** A new web-request
+  tier recognises questions, writing, research and lookup phrasings (`write`, `explain`, `what is`,
+  `how do i`, `best`, `weather in`, …) and sends the user's exact words to Google. The intention was
+  never ambiguous — only the on-device capability was missing, so the copy no longer blames the user.
+- **A missing app offered only a small text link.** `No app called "spotify" is installed.` now comes
+  with a full-width **Get it on Play Store** button (`market://search`, with a
+  `play.google.com/store/search` fallback) plus **Search Google instead**.
+- The unknown-request panel now reads "I couldn't match that to an app." and its search recovery is a
+  real button instead of a text link.
+- `find me X` no longer searches for the word "me".
+
+### Changed
+
+- `market` scheme added to `<queries>` so the store intent resolves under Android 11+ package
+  visibility.
+- 4 new/better parser tests (questions, writing, research, and the guard that `watch YouTube` and a
+  bare `weather` still resolve as app launches). Total: 27.
+
 ## [0.1.0] - 2026-12-14
 
 First working release. Built, installed, and verified on a Nothing Phone 2 (Android 16 / API 36)

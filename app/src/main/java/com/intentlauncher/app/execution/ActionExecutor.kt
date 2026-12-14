@@ -81,6 +81,30 @@ class ActionExecutor(
             ExecutionResult.Failure("Couldn't open ${app.label}. The app may be disabled.")
         }
 
+    /**
+     * Opens the store listing for an app that isn't installed. Tries the Play
+     * Store app first and falls back to the web listing, so the offer still
+     * works when the store client is missing.
+     */
+    fun searchPlayStore(query: String): ExecutionResult {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
+
+        val encoded = Uri.encode(trimmed)
+        val candidates = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$encoded&c=apps")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("$PLAY_STORE_WEB_SEARCH$encoded&c=apps")),
+        )
+
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { appContext.startActivity(intent) }.isSuccess) {
+                return ExecutionResult.Launched("Looking for \"$trimmed\" on the Play Store")
+            }
+        }
+        return ExecutionResult.Failure("Couldn't open the Play Store.")
+    }
+
     private fun openApplication(query: String): ExecutionResult {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
@@ -123,6 +147,7 @@ class ActionExecutor(
 
     companion object {
         private const val GOOGLE_SEARCH_ENDPOINT = "https://www.google.com/search"
+        private const val PLAY_STORE_WEB_SEARCH = "https://play.google.com/store/search?q="
 
         private val CAMERA_QUERIES = setOf(
             "camera",

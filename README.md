@@ -39,10 +39,8 @@ no waiting.
   <img src="docs/screenshots/home.png" width="255" alt="Intent Launcher home screen with the question What's your intention and four suggestion chips">
   &nbsp;&nbsp;
   <img src="docs/screenshots/unknown.png" width="255" alt="An unclear request stays on the launcher and offers Search Google instead">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/app-not-found.png" width="255" alt="A missing app is reported with a Search Google instead action">
 </p>
-<p align="center"><sub>The launcher · an unclear request · an app that isn’t installed</sub></p>
+<p align="center"><sub>The launcher · an unclear request</sub></p>
 
 ## What you can type
 
@@ -54,13 +52,17 @@ no waiting.
 | `Search for AI news` | Opens Google with `q=AI news` in your default browser |
 | `google best restaurants in Surat` | Encoded Google search for `best restaurants in Surat` |
 | `I want to watch YouTube` | Understands the intent, launches YouTube |
-| `open spotify` | Says it isn’t installed, offers **Search Google instead** |
-| `write a poem about rain` | Never guesses an app; offers a one-tap search for those exact words |
+| `open youtube music` | Multi-word app names resolve too — launches YouTube Music |
+| `write a poem about rain` | No app can write a poem, so it searches Google for those exact words |
+| `what is a black hole?` | Questions go straight to the web instead of dead-ending |
+| `best restaurants in Surat` | Research phrases search for what you typed |
+| `open an app you don't have` | Offers **Get it on Play Store** and **Search Google instead** |
 
 The engine is deliberately deterministic. It understands open verbs (`open`, `launch`, `start`,
 `watch`, `go to`), search verbs (`search`, `google`, `find`, `look up`), camera phrases, polite
-openers, and a curated alias table. Anything ambiguous resolves to **UNKNOWN**, never to a random
-app.
+openers, and a curated alias table. Requests that only the web can satisfy — questions, writing,
+research — become a search for your exact words, so a clear intention never gets a shrug. Only
+genuinely ambiguous input resolves to **UNKNOWN**, and even then it never launches a random app.
 
 ## Why it feels different
 
@@ -72,8 +74,9 @@ app.
   produces the same intent.
 - **Respects the Home contract.** Back never exits the launcher, pressing Home returns to a clean
   question, and role cancellation degrades to a clear setup notice instead of a dead screen.
-- **Fails honestly.** Missing app? Unclear request? You get a useful message and a way forward,
-  never an unrelated launch.
+- **Fails honestly.** Missing app? Unclear request? You get a useful message plus a working way
+  forward — **Get it on Play Store** or **Search Google instead** — never a dead end and never an
+  unrelated launch.
 
 ## How it works
 
@@ -105,11 +108,11 @@ system-intent fallback when no camera app is in the launcher list.
 ### Download the APK
 
 1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
-2. Download `intent-launcher-0.1.0.apk`.
+2. Download `intent-launcher-0.1.1.apk`.
 3. Sideload it (the file manager will ask you to allow installs from that app), or:
 
 ```bash
-adb install -r intent-launcher-0.1.0.apk
+adb install -r intent-launcher-0.1.1.apk
 ```
 
 > Requires **Android 10 (API 29)** or newer. The release APK is a debug-signed build intended for
@@ -155,16 +158,17 @@ Intent Launcher has **no `INTERNET` permission**, no analytics SDK, no crash rep
 search is handed to your default browser as a normal Google URL — the app itself never talks to the
 network.
 
-Package visibility is limited to launchable apps, Home handlers, HTTPS viewers, and camera intents
-through the manifest’s `<queries>` element. See [SECURITY.md](SECURITY.md) for the full model.
+Package visibility is limited to launchable apps, Home handlers, HTTPS and Play Store viewers, and
+camera intents through the manifest’s `<queries>` element. See [SECURITY.md](SECURITY.md) for the
+full model.
 
 ## Testing and quality
 
-- **23 unit tests** cover parsing, normalisation, politeness stripping, filler-only input, camera
-  phrases, search extraction, and unknown handling.
+- **27 unit tests** cover parsing, normalisation, politeness stripping, filler-only input, camera
+  phrases, search extraction, the web-request tier, and unknown handling.
 - **On-device verification** on a Nothing Phone 2 (Android 16 / API 36): app launches, encoded
-  searches, unknown and missing-app recovery, Back/Home behaviour, keyboard autofocus, rotation,
-  and the role setup/cancel flow.
+  searches, questions and writing requests, missing-app recovery through the Play Store, Back/Home
+  behaviour, keyboard autofocus, rotation, and the role setup/cancel flow.
 - **GitHub Actions** builds the debug APK and runs the unit tests on every push and pull request.
 
 ## Project structure
@@ -184,6 +188,7 @@ docs/                          Banner and real device screenshots
 ## Roadmap
 
 - [x] **0.1** — deterministic parser, app launch, Google search, Home role, fallbacks, tests
+- [x] **0.1.1** — web-request tier (questions, writing, research) and Play Store recovery
 - [ ] **0.2** — app icons on suggestions, recent and frequent intentions
 - [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
 - [ ] Localisation beyond English

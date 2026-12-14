@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +42,7 @@ fun FeedbackPanel(
     feedback: Feedback,
     nearbyApps: List<InstalledApp>,
     onSearchInstead: () -> Unit,
+    onOpenPlayStore: () -> Unit,
     onNearbyAppClick: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,21 +79,39 @@ fun FeedbackPanel(
             }
         }
 
-        if (feedback.offerSearch) {
-            TextButton(
-                onClick = onSearchInstead,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "Search Google instead",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+        if (feedback.offerPlayStore || feedback.offerSearch) {
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (feedback.offerPlayStore) {
+                    RecoveryButton(
+                        text = "Get it on Play Store",
+                        onClick = onOpenPlayStore,
+                    )
+                }
+                if (feedback.offerSearch) {
+                    if (feedback.offerPlayStore) {
+                        TextButton(
+                            onClick = onSearchInstead,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "Search Google instead",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        RecoveryButton(
+                            text = "Search Google instead",
+                            onClick = onSearchInstead,
+                        )
+                    }
+                }
             }
         }
 
         if (nearbyApps.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = "DID YOU MEAN",
                 style = MaterialTheme.typography.labelSmall,
@@ -106,5 +127,28 @@ fun FeedbackPanel(
                 }
             }
         }
+    }
+}
+
+/** Tonal recovery action: clearly tappable without competing with "Continue". */
+@Composable
+private fun RecoveryButton(text: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
     }
 }

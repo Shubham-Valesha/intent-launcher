@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                     onSuggestionClick = viewModel::onSuggestionClick,
                     onNearbyAppClick = viewModel::onNearbyAppClick,
                     onSearchInstead = viewModel::onSearchInstead,
+                    onOpenPlayStore = viewModel::onOpenPlayStore,
                     onSetDefaultClick = ::requestHomeRole,
                     onOpenHomeSettings = ::openHomeSettings,
                     onDismissRoleNotice = { roleNotice = null },

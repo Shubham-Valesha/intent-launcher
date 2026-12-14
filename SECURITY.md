@@ -17,7 +17,7 @@ Intent Launcher is local-first by construction:
 - **No background services.** No accessibility service, overlay, device-admin, or unlock
   interception. `android:allowBackup="false"`.
 - **Scoped package visibility.** `<queries>` is limited to launcher activities, Home handlers,
-  HTTPS viewers, and still-image camera intents. `QUERY_ALL_PACKAGES` is not used.
+  HTTPS viewers, Play Store links, and still-image camera intents. `QUERY_ALL_PACKAGES` is not used.
 - **Explicit, local actions.** Only app launch intents, a camera fallback, and a browser VIEW
   intent are started. Failures are returned as values, not exceptions.
 

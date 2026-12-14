@@ -73,6 +73,14 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         handle(actionExecutor.searchWeb(query))
     }
 
+    /** "Get it on Play Store" for an app that isn't installed. */
+    fun onOpenPlayStore() {
+        val feedback = _state.value.feedback
+        val query = (feedback?.searchQuery ?: "").ifBlank { _state.value.query }.trim()
+        if (query.isEmpty()) return
+        handle(actionExecutor.searchPlayStore(query))
+    }
+
     /** Called when the launcher is brought forward with the Home gesture/key. */
     fun resetForNewIntent() {
         _state.update { current ->
@@ -134,9 +142,10 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     nearbyApps = result.nearbyApps,
                     feedback = Feedback(
-                        message = "I couldn't find \"${result.query}\" on this phone.",
+                        message = "No app called \"${result.query}\" is installed.",
                         tone = FeedbackTone.ERROR,
                         offerSearch = true,
+                        offerPlayStore = true,
                         searchQuery = result.query,
                     ),
                 )
@@ -162,7 +171,7 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
                 _state.update {
                     it.copy(
                         feedback = Feedback(
-                            message = "I'm not sure what you meant. Try \"Open WhatsApp\" or \"Search for AI news\".",
+                            message = "I couldn't match that to an app.",
                             tone = FeedbackTone.INFO,
                             offerSearch = query.isNotEmpty(),
                             searchQuery = query,

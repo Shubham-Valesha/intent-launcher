@@ -93,6 +93,7 @@ fun IntentScreen(
     onSuggestionClick: (Suggestion) -> Unit,
     onNearbyAppClick: (InstalledApp) -> Unit,
     onSearchInstead: () -> Unit,
+    onOpenPlayStore: () -> Unit,
     onSetDefaultClick: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onDismissRoleNotice: () -> Unit,
@@ -208,6 +209,7 @@ fun IntentScreen(
                         feedback = feedback,
                         nearbyApps = state.nearbyApps,
                         onSearchInstead = onSearchInstead,
+                        onOpenPlayStore = onOpenPlayStore,
                         onNearbyAppClick = onNearbyAppClick,
                         modifier = Modifier.padding(top = 18.dp),
                     )
@@ -429,6 +431,7 @@ private fun IntentScreenPreview() {
             onSuggestionClick = {},
             onNearbyAppClick = {},
             onSearchInstead = {},
+            onOpenPlayStore = {},
             onSetDefaultClick = {},
             onOpenHomeSettings = {},
             onDismissRoleNotice = {},

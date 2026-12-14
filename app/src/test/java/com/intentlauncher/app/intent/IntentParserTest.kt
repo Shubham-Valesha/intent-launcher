@@ -106,16 +106,49 @@ class IntentParserTest {
     }
 
     @Test
-    fun `unknown sentence returns unknown`() {
+    fun `a clear request with no local handler becomes a search`() {
         val result = parser.parse("Write a poem about the rain")
-        assertEquals(IntentType.UNKNOWN, result.type)
-        assertEquals(LauncherIntent.Unknown, result)
+        assertTrue(result is LauncherIntent.WebSearch)
+        assertEquals("Write a poem about the rain", (result as LauncherIntent.WebSearch).query)
     }
 
     @Test
-    fun `unclear request returns unknown`() {
+    fun `questions become a search for the exact words`() {
+        val question = parser.parse("What is a black hole?")
+        assertTrue(question is LauncherIntent.WebSearch)
+        assertEquals("What is a black hole", (question as LauncherIntent.WebSearch).query)
+
+        val howTo = parser.parse("how do i learn kotlin")
+        assertTrue(howTo is LauncherIntent.WebSearch)
+        assertEquals("how do i learn kotlin", (howTo as LauncherIntent.WebSearch).query)
+    }
+
+    @Test
+    fun `research phrases become a search`() {
+        val result = parser.parse("Best restaurants in Surat")
+        assertTrue(result is LauncherIntent.WebSearch)
+        assertEquals("Best restaurants in Surat", (result as LauncherIntent.WebSearch).query)
+    }
+
+    @Test
+    fun `open verbs still win over the web request tier`() {
+        val result = parser.parse("Watch YouTube")
+        assertTrue(result is LauncherIntent.OpenApplication)
+        assertEquals("YouTube", (result as LauncherIntent.OpenApplication).appQuery)
+    }
+
+    @Test
+    fun `bare words are still treated as app names, not searches`() {
+        val result = parser.parse("weather")
+        assertTrue(result is LauncherIntent.OpenApplication)
+        assertEquals("weather", (result as LauncherIntent.OpenApplication).appQuery)
+    }
+
+    @Test
+    fun `unknown sentence returns unknown`() {
         val result = parser.parse("Do something cool")
         assertEquals(IntentType.UNKNOWN, result.type)
+        assertEquals(LauncherIntent.Unknown, result)
     }
 
     @Test

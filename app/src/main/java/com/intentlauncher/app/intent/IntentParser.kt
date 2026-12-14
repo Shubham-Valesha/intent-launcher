@@ -42,6 +42,14 @@ class IntentParser {
             return if (query.isBlank()) LauncherIntent.Unknown else LauncherIntent.WebSearch(query)
         }
 
+        // A clear request that no installed app can perform ("write a poem about
+        // rain", "what is a black hole"). The intention is not unclear, so the
+        // honest action is a search for exactly those words instead of claiming
+        // the request was not understood.
+        if (matchesWebRequest(lower)) {
+            return LauncherIntent.WebSearch(tidyWebQuery(text))
+        }
+
         // A single bare word is almost always an app name ("YouTube").
         // Longer phrases without an action word are ambiguous -> UNKNOWN.
         val singleWord = text.trim()
@@ -71,7 +79,7 @@ class IntentParser {
 
     private fun cleanSearchQuery(raw: String): String {
         var text = raw.trim().trim(' ', '.', ',', '!', '?', ';', ':', '"', '\'')
-        val fillers = listOf("the web for", "the web", "for", "about")
+        val fillers = listOf("the web for", "the web", "for", "about", "me")
         var changed = true
         while (changed && text.isNotBlank()) {
             changed = false
@@ -90,6 +98,13 @@ class IntentParser {
 
     private fun matchesCameraRequest(lower: String): Boolean =
         CAMERA_PHRASES.any { phrase -> lower == phrase || lower.startsWith("$phrase ") }
+
+    private fun matchesWebRequest(lower: String): Boolean =
+        WEB_REQUEST_PHRASES.any { phrase -> lower == phrase || lower.startsWith("$phrase ") }
+
+    /** Keeps the words the user chose; only drops dangling punctuation. */
+    private fun tidyWebQuery(raw: String): String =
+        raw.trim().trim(' ', ',', ';', ':', '.', '!', '?', '"', '\'')
 
     companion object {
         const val CAMERA_TARGET = "camera"
@@ -153,6 +168,82 @@ class IntentParser {
             "google",
             "find",
             "browse",
+        )
+
+        /**
+         * Phrasings that ask for something only the web can do on-device: answer a
+         * question, write or explain text, look up a price/place/recipe. No app
+         * launch can satisfy them, and they are not ambiguous — so they become a
+         * search for the user's exact words. Matched as whole-word prefixes only.
+         */
+        private val WEB_REQUEST_PHRASES = listOf(
+            // Questions
+            "what is",
+            "what are",
+            "what's",
+            "whats",
+            "who is",
+            "who was",
+            "when is",
+            "when did",
+            "where is",
+            "where can i",
+            "why is",
+            "why do",
+            "why does",
+            "how do i",
+            "how can i",
+            "how does",
+            "how to",
+            "how much",
+            "how many",
+            "is it",
+            "is there",
+            "can you",
+            "could you",
+            "should i",
+            "do i need",
+            "difference between",
+            // Writing, explaining, planning
+            "write",
+            "draft",
+            "compose",
+            "rewrite",
+            "summarize",
+            "summarise",
+            "explain",
+            "define",
+            "describe",
+            "translate",
+            "calculate",
+            "convert",
+            "solve",
+            "tell me",
+            "show me",
+            "teach me",
+            "help me",
+            "give me",
+            "suggest",
+            "recommend",
+            "compare",
+            "plan",
+            "remind me",
+            // Looking things up
+            "best",
+            "cheap",
+            "top",
+            "near me",
+            "nearby",
+            "directions to",
+            "recipe for",
+            "meaning of",
+            "lyrics of",
+            "price of",
+            "news about",
+            "latest",
+            "weather in",
+            "weather for",
+            "weather forecast",
         )
     }
 }

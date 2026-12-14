@@ -17,6 +17,8 @@ data class Feedback(
     val message: String,
     val tone: FeedbackTone,
     val offerSearch: Boolean = false,
+    /** The request was for an app that isn't installed, so offer the store. */
+    val offerPlayStore: Boolean = false,
     val searchQuery: String = "",
 )
 
