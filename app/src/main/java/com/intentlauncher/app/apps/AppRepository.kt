@@ -3,6 +3,7 @@ package com.intentlauncher.app.apps
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -24,6 +25,12 @@ class AppRepository(context: Context) : AppCatalog {
 
     @Volatile
     private var loaded: Boolean = false
+
+    @Volatile
+    private var defaultBrowserPackage: String? = null
+
+    @Volatile
+    private var browserPackages: List<String> = emptyList()
 
     /** Cached launch intents, so tapping a suggestion never re-queries the system. */
     private val launchIntents = ConcurrentHashMap<String, Intent>()
@@ -74,18 +81,45 @@ class AppRepository(context: Context) : AppCatalog {
         val currentPackages = apps.mapTo(HashSet()) { it.packageName }
         launchIntents.keys.retainAll(currentPackages)
 
+        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+        val handlers = runCatching {
+            packageManager.queryIntentActivities(webIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrDefault(emptyList())
+            .mapNotNull { it.activityInfo?.packageName }
+            .distinct()
+        browserPackages = handlers
+        val resolvedHandler = runCatching {
+            packageManager.resolveActivity(webIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo
+                ?.packageName
+        }.getOrNull()
+        // A resolver/chooser activity is not a browser package; treat it as no
+        // explicit default so the resolver can ask the user when needed.
+        defaultBrowserPackage = if (handlers.isEmpty()) {
+            resolvedHandler
+        } else {
+            resolvedHandler?.takeIf { it in handlers }
+        }
+
         installedApps = apps
         loaded = true
         return apps
     }
 
-    override fun resolve(query: String): AppResolution = resolver.resolve(query, installedApps)
+    override fun resolve(query: String): AppResolution =
+        resolver.resolve(query, installedApps, defaultBrowserPackage, browserPackages)
 
     /** Convenience for callers that only care about an immediately launchable app. */
     fun resolveApp(query: String): InstalledApp? = resolve(query).resolvedAppOrNull()
 
     override fun findApp(packageName: String): InstalledApp? =
         installedApps.firstOrNull { it.packageName == packageName }
+
+    /** Normalized labels plus alias keys for recognising bare app-name phrases. */
+    fun knownAppPhrases(): Set<String> = buildSet {
+        addAll(AppAliases.knownAliases())
+        allApps().forEach { add(it.normalizedLabel) }
+    }
 
     fun isInstalled(packageName: String): Boolean = findApp(packageName) != null
 

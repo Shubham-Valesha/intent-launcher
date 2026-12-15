@@ -1,5 +1,6 @@
 package com.intentlauncher.app.intent
 
+import com.intentlauncher.app.apps.AppAliases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,13 @@ class IntentParserV2Test {
     }
 
     @Test
+    fun `extra words after open camera are kept as the app name`() {
+        assertEquals("camera scanner", appQuery("Open camera scanner"))
+        assertEquals(IntentParser.CAMERA_TARGET, appQuery("open camera app"))
+        assertEquals(IntentParser.CAMERA_TARGET, appQuery("open the camera app"))
+    }
+
+    @Test
     fun `search after politeness keeps the query words`() {
         assertEquals("the latest AI news", webQuery("Search for the latest AI news."))
     }
@@ -98,5 +106,70 @@ class IntentParserV2Test {
         assertEquals(IntentType.UNKNOWN, parser.parse("   ").type)
         assertEquals(IntentType.UNKNOWN, parser.parse("please").type)
         assertEquals(IntentType.UNKNOWN, parser.parse("?!").type)
+        assertEquals(IntentType.UNKNOWN, parser.parse("###").type)
+        assertEquals(IntentType.UNKNOWN, parser.parse("😀").type)
+    }
+
+    @Test
+    fun `bare known multi word app names open the app instead of searching`() {
+        val maps = parser.parse("Google Maps", knownAppPhrases = setOf("google maps"))
+        assertTrue(maps is LauncherIntent.OpenApplication)
+        assertEquals("Google Maps", (maps as LauncherIntent.OpenApplication).appQuery)
+
+        val music = parser.parse("YouTube Music", knownAppPhrases = setOf("youtube music"))
+        assertTrue(music is LauncherIntent.OpenApplication)
+        assertEquals("YouTube Music", (music as LauncherIntent.OpenApplication).appQuery)
+
+        // Unknown sentences still stay unknown.
+        assertEquals(
+            IntentType.UNKNOWN,
+            parser.parse("Do something cool", knownAppPhrases = setOf("google maps")).type,
+        )
+    }
+
+    @Test
+    fun `open photos reaches the resolver instead of being rewritten to camera`() {
+        assertEquals("photos", appQuery("open photos"))
+        assertEquals("photos", appQuery("photos"))
+        assertEquals("Google Photos", appQuery("open Google Photos"))
+        assertEquals("gallery", appQuery("open gallery"))
+    }
+
+    @Test
+    fun `watch movie phrasing keeps the movie target for the resolver`() {
+        assertEquals("movies", appQuery("watch movies"))
+        assertEquals("movie", appQuery("watch a movie"))
+        assertEquals("tv shows", appQuery("watch tv shows"))
+    }
+
+    @Test
+    fun `watched aliases do not override explicit web searches`() {
+        val aliases = AppAliases.knownAliases()
+
+        assertEquals(
+            "Watched",
+            (parser.parse("open Watched", aliases) as LauncherIntent.OpenApplication).appQuery,
+        )
+        assertEquals(
+            "movies",
+            (parser.parse("watch movies", aliases) as LauncherIntent.OpenApplication).appQuery,
+        )
+
+        assertEquals(
+            "movies",
+            (parser.parse("search for movies", aliases) as LauncherIntent.WebSearch).query,
+        )
+        assertEquals(
+            "best TV shows of 2026",
+            (parser.parse("best TV shows of 2026", aliases) as LauncherIntent.WebSearch).query,
+        )
+        assertEquals(
+            "web series",
+            (parser.parse("search for web series", aliases) as LauncherIntent.WebSearch).query,
+        )
+        assertEquals(
+            "movies near me",
+            (parser.parse("find movies near me", aliases) as LauncherIntent.WebSearch).query,
+        )
     }
 }

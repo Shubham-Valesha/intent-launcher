@@ -51,11 +51,17 @@ class LauncherRoleManager(context: Context) {
                 roleManager?.createRequestRoleIntent(RoleManager.ROLE_HOME)
             }.getOrNull()
             if (request != null) {
-                request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // No NEW_TASK here: MainActivity starts this through an
+                // ActivityResult contract, and NEW_TASK makes Android cancel
+                // the result immediately instead of reporting the user's choice.
                 return request
             }
         }
-        return homeSettingsIntent()
+        // Fallback is also launched through an ActivityResult contract; clear
+        // NEW_TASK so Android delivers the result instead of cancelling it.
+        val fallback = homeSettingsIntent()
+        fallback.flags = fallback.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+        return fallback
     }
 
     /** Direct link to the system "Default home app" settings screen. */

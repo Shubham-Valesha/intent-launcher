@@ -6,12 +6,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import android.content.res.Configuration
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -62,10 +63,14 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,7 +120,12 @@ fun IntentScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val clockFormatter = remember { DateTimeFormatter.ofPattern("h:mm", Locale.getDefault()) }
+    val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val clockFormatter = remember {
+        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+        DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+    }
     val clockText = rememberClockText(clockFormatter)
 
     // Autofocus once the window is attached, so the keyboard is ready instantly.
@@ -127,7 +137,9 @@ fun IntentScreen(
     // Re-focus when the launcher is re-opened, a chip pre-fills the field, or
     // settings close.
     LaunchedEffect(state.focusRequest, state.settingsOpen) {
-        if (state.focusRequest > 0 && !state.settingsOpen) {
+        if (state.settingsOpen) {
+            keyboard?.hide()
+        } else if (state.focusRequest > 0) {
             runCatching { focusRequester.requestFocus() }
             keyboard?.show()
         }
@@ -153,14 +165,27 @@ fun IntentScreen(
                 keyboard?.hide()
                 onSubmit()
             }
+            val suggestionClick: (Suggestion) -> Unit = { suggestion ->
+                // "Search Google" needs the keyboard; taps that execute
+                // immediately should not leave it covering failure feedback.
+                if (!suggestion.prefillOnly) keyboard?.hide()
+                onSuggestionClick(suggestion)
+            }
+            val recentClick: (ActionRecord) -> Unit = { record ->
+                if (record.destination.kind != ActionKind.WEB_SEARCH) keyboard?.hide()
+                onRecentActionClick(record)
+            }
 
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.systemBars)
                     .imePadding(),
             ) {
-                if (maxWidth > maxHeight) {
+                // Use display orientation rather than post-IME constraints so a
+                // short portrait screen does not flip to two panes when the
+                // keyboard opens.
+                if (isLandscape) {
                     // Landscape: keep the question and the results/suggestions
                     // side by side so both stay usable above the keyboard.
                     Row(
@@ -221,8 +246,8 @@ fun IntentScreen(
                             ShortcutsAndSuggestions(
                                 state = state,
                                 compact = true,
-                                onRecentActionClick = onRecentActionClick,
-                                onSuggestionClick = onSuggestionClick,
+                                onRecentActionClick = recentClick,
+                                onSuggestionClick = suggestionClick,
                             )
                         }
                     }
@@ -273,8 +298,8 @@ fun IntentScreen(
                         ShortcutsAndSuggestions(
                             state = state,
                             compact = false,
-                            onRecentActionClick = onRecentActionClick,
-                            onSuggestionClick = onSuggestionClick,
+                            onRecentActionClick = recentClick,
+                            onSuggestionClick = suggestionClick,
                         )
 
                         Spacer(Modifier.height(28.dp))
@@ -585,6 +610,20 @@ private fun IntentionField(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+
+    // Keep the field in sync with external changes (chip prefill, Home reset,
+    // clearing after success). Programmatic updates place the caret at the end,
+    // so tapping "Search Google" and typing continues the query instead of
+    // prepending to it.
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(text = value, selection = TextRange(value.length))
+        }
+    }
+
     val borderColor by animateColorAsState(
         targetValue = if (focused) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
@@ -602,8 +641,11 @@ private fun IntentionField(
     ) {
         Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldValue,
+                onValueChange = { updated ->
+                    fieldValue = updated
+                    if (updated.text != value) onValueChange(updated.text)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
@@ -633,7 +675,7 @@ private fun IntentionField(
                 singleLine = true,
                 decorationBox = { innerTextField ->
                     Box {
-                        if (value.isEmpty()) {
+                        if (fieldValue.text.isEmpty()) {
                             Text(
                                 text = "e.g. Open YouTube",
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),

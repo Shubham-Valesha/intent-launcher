@@ -17,6 +17,7 @@ class TextNormalizerTest {
     fun `politeness is stripped`() {
         assertEquals("open YouTube", TextNormalizer.stripPoliteness("Please open YouTube"))
         assertEquals("open youtube", TextNormalizer.stripPoliteness("hey, open youtube!"))
+        assertEquals("open YouTube", TextNormalizer.stripPoliteness("Hi! open YouTube"))
         assertEquals("", TextNormalizer.stripPoliteness("please"))
     }
 

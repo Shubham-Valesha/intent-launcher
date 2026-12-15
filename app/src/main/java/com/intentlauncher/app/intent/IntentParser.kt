@@ -12,32 +12,53 @@ import java.util.Locale
  */
 class IntentParser {
 
-    fun parse(rawInput: String): LauncherIntent {
+    /**
+     * @param knownAppPhrases normalized installed app labels and known app
+     * aliases. Supplying them lets bare multi-word app names such as
+     * "Google Maps" or "YouTube Music" open the app instead of being mistaken
+     * for a search or an unclear request.
+     */
+    fun parse(rawInput: String, knownAppPhrases: Set<String> = emptySet()): LauncherIntent {
         val text = TextNormalizer.stripPoliteness(rawInput)
         if (text.isBlank()) return LauncherIntent.Unknown
 
         val lower = text.lowercase(Locale.ROOT)
 
-        // "Take a photo", "snap a picture", "selfie" -> camera.
-        if (matchesCameraRequest(lower)) {
-            return LauncherIntent.OpenApplication(CAMERA_TARGET)
-        }
-
         consumeVerb(lower, OPEN_VERBS)?.let { verb ->
             val rawTarget = text.substring(verb.length).trim()
-            var target = TextNormalizer.stripLeadingArticles(rawTarget)
-            target = TextNormalizer.stripTrailingAppWord(target).trim()
+            val target = TextNormalizer.stripTrailingAppWord(
+                TextNormalizer.stripLeadingArticles(rawTarget)
+            ).trim()
             if (target.isBlank()) return LauncherIntent.Unknown
 
             val normalizedTarget = TextNormalizer.normalize(target)
             // "I want to watch something" names no app. Guessing here would
             // launch an unrelated app, so stay honest and ask instead.
             if (normalizedTarget in VAGUE_TARGETS) return LauncherIntent.Unknown
-            if (normalizedTarget in CAMERA_TARGETS) {
+            // "Open camera" / "open the camera app" normalise to the camera
+            // target. Longer names such as "camera scanner" stay intact so an
+            // installed app can match instead of the system camera.
+            if (normalizedTarget == CAMERA_TARGET) {
                 return LauncherIntent.OpenApplication(CAMERA_TARGET)
             }
-            // "open google" is ambiguous, but as an app request Chrome is the best local guess.
+            // Aliases such as "photos" must reach the resolver so an installed
+            // Photos/Gallery app wins over the camera fallback.
             return LauncherIntent.OpenApplication(target)
+        }
+
+        // "Take a photo", "snap a picture", "selfie" -> camera.
+        if (matchesCameraRequest(lower)) {
+            return LauncherIntent.OpenApplication(CAMERA_TARGET)
+        }
+
+        // A bare multi-word known app name ("Google Maps", "YouTube Music",
+        // "Play Store") is an app request, even when its first word is also a
+        // search verb. Single words are handled by the rule below.
+        val normalizedWhole = TextNormalizer.normalize(text)
+        if (normalizedWhole.contains(' ') &&
+            normalizedWhole in knownAppPhrases
+        ) {
+            return LauncherIntent.OpenApplication(text)
         }
 
         consumeVerb(lower, SEARCH_VERBS)?.let { verb ->
@@ -56,7 +77,11 @@ class IntentParser {
         // A single bare word is almost always an app name ("YouTube").
         // Longer phrases without an action word are ambiguous -> UNKNOWN.
         val singleWord = text.trim()
-        return if (singleWord.split(' ').size == 1 && !isVerbOrCameraWord(singleWord)) {
+        val normalizedSingle = TextNormalizer.normalize(singleWord)
+        return if (singleWord.split(' ').size == 1 &&
+            normalizedSingle.isNotEmpty() &&
+            !isVerbOrCameraWord(singleWord)
+        ) {
             LauncherIntent.OpenApplication(singleWord)
         } else {
             LauncherIntent.Unknown
@@ -67,7 +92,6 @@ class IntentParser {
         val normalized = TextNormalizer.normalize(word)
         return normalized in OPEN_VERBS ||
             normalized in SEARCH_VERBS ||
-            normalized in CAMERA_TARGETS ||
             CAMERA_PHRASES.any { it == normalized }
     }
 
@@ -138,11 +162,6 @@ class IntentParser {
             "open camera",
             "open camera app",
             "open the camera app",
-        )
-
-        private val CAMERA_TARGETS = setOf(
-            "camera", "camera app", "photos", "photo", "picture", "pictures",
-            "selfie", "photograph", "dslr",
         )
 
         /** Placeholder words that name no app. Never resolve these to a launch. */

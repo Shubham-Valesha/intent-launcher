@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         viewModel.resetForNewIntent()
+        viewModel.refreshApps()
     }
 
     private fun refreshHomeStatus() {

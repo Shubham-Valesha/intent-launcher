@@ -138,16 +138,17 @@ match even with `WhatsApp Business` installed.
 ### Download the APK
 
 1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
-2. Download `intent-launcher-0.2.1.apk`.
+2. Download `intent-launcher-3.0.apk`.
 3. Sideload it (the file manager will ask you to allow installs from that app), or:
 
 ```bash
-adb install -r intent-launcher-0.2.1.apk
+adb install -r intent-launcher-3.0.apk
 ```
 
-> Requires **Android 10 (API 29)** or newer. Published release APKs are signed with a maintainer
-> release key. Builds produced locally without the `INTENT_LAUNCHER_RELEASE_*` signing variables are
-> unsigned verification builds, not installable release packages.
+> **Version 3.0** (versionCode 5) requires **Android 10 (API 29)** or newer. Published release APKs
+> are signed with a maintainer release key. Builds produced locally without the
+> `INTENT_LAUNCHER_RELEASE_*` signing variables are unsigned verification builds, not installable
+> release packages. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ### Make it your Home app
 
@@ -199,7 +200,7 @@ packaging verification. The deobfuscation mapping is written to
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.intentlauncher.app/.MainActivity
-./gradlew connectedDebugAndroidTest   # 7 Compose UI tests on the connected device
+./gradlew connectedDebugAndroidTest   # 11 Compose UI tests on the connected device
 ```
 
 ## Privacy
@@ -217,20 +218,21 @@ full model.
 
 ## Testing and quality
 
-- **99 JVM unit tests** cover parsing, normalisation, politeness stripping, filler-only input,
+- **124 JVM unit tests** cover parsing, normalisation, politeness stripping, filler-only input,
   camera phrases, search extraction, the web-request tier, app resolution tiers and ambiguity
   (including the Google Photos and Google Calendar aliases), execution outcomes, URL encoding,
   memory policy/codec privacy, and suggestion filtering.
-- **10 Compose instrumentation tests** run on a device: main screen, ambiguous candidate selection,
-  empty/recent history, memory-off hiding, settings entry, the settings controls, and the clear-all
-  confirmation (cancel and confirm paths).
+- **11 Compose instrumentation tests** run on a device: main screen, ambiguous candidate selection,
+  empty/recent history, memory-off hiding, settings entry, the settings controls, the clear-all
+  confirmation (cancel and confirm paths), and caret placement after chip prefill.
 - **On-device verification** on a Nothing Phone 2 (Android 16 / API 36) plus Android 10 (API 29)
-  and Android 12 (API 31) emulators: the 0.2 home screen with real icons, the Home role surviving
-  an in-place update, the landscape two-pane layout in portrait and landscape, keyboard-open
-  usability, plus the 0.1.x flows —
-  encoded searches, questions and writing requests, missing-app recovery through the Play Store,
-  Back/Home behaviour, keyboard autofocus, rotation, and the role setup/cancel flow. Ambiguity
-  selection, the memory states, and clear-all confirmation are covered by the instrumentation tests.
+  and Android 12 (API 31) emulators: the 3.0 home screen with real icons, default-browser routing,
+  Photos/Gallery resolution and missing-app recovery, Settings focus restoration, WhatsApp, YouTube,
+  movie searches, Weather ambiguity, Back/Home behaviour, lock/unlock, the Home role surviving an
+  in-place update, the landscape two-pane layout in portrait and landscape, keyboard-open usability,
+  encoded searches, questions and writing requests, rotation, and the role setup/cancel flow.
+  Ambiguity selection, the memory states, and clear-all confirmation are covered by the
+  instrumentation tests.
 - **GitHub Actions** runs the unit tests and lint, then builds the debug and R8 release APKs on every
   push and pull request.
 - The remaining lint notices are dependency-update warnings (Android Gradle Plugin, Compose BOM and
@@ -247,8 +249,8 @@ app/src/main/java/com/intentlauncher/app/
   execution/                   ActionValidator, ActionExecutor, ExecutionResult, ActionLauncher
   memory/                      LauncherMemory, MemoryPolicy, MemoryCodec, DataStore store
   launcher/                    LauncherRoleManager (ROLE_HOME)
-app/src/test/                  Pure JVM unit tests (99)
-app/src/androidTest/           Compose UI tests (10)
+app/src/test/                  Pure JVM unit tests (124)
+app/src/androidTest/           Compose UI tests (11)
 docs/                          Banner, demo GIF, and real device screenshots
 ```
 
@@ -257,6 +259,7 @@ docs/                          Banner, demo GIF, and real device screenshots
 - [x] **0.1** — deterministic parser, app launch, Google search, Home role, fallbacks, tests
 - [x] **0.1.1** — web-request tier (questions, writing, research) and Play Store recovery
 - [x] **0.2** — confidence-aware resolution, icons, opt-in recent/frequent memory, settings
+- [x] **3.0** — hardened browser/app matching, Photos/Gallery routing, focus and lifecycle fixes
 - [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
 - [ ] Localisation beyond English
 - [ ] Optional light theme / dynamic color

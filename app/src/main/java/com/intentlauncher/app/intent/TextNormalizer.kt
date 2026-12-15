@@ -38,7 +38,7 @@ object TextNormalizer {
     ).sortedByDescending { it.length }
 
     private val POLITE_PREFIX_PATTERN = Regex(
-        "^(?:" + POLITE_PREFIXES.joinToString("|") { Regex.escape(it) } + ")(?:[\\s,;:]+|$)",
+        "^(?:" + POLITE_PREFIXES.joinToString("|") { Regex.escape(it) } + ")(?:[\\s,;:.!?]+|$)",
         RegexOption.IGNORE_CASE,
     )
 

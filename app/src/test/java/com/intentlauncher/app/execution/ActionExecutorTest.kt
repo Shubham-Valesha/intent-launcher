@@ -1,9 +1,11 @@
 package com.intentlauncher.app.execution
 
+import com.intentlauncher.app.apps.AppAliases
 import com.intentlauncher.app.apps.AppCatalog
 import com.intentlauncher.app.apps.AppResolution
 import com.intentlauncher.app.apps.AppResolver
 import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.intent.IntentParser
 import com.intentlauncher.app.intent.LauncherIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,6 +32,7 @@ class ActionExecutorTest {
         var openUrlSucceeds = true
         var storeSucceeds = true
         var cameraSucceeds = true
+        var cameraAttempts = 0
 
         override fun launchApp(app: InstalledApp): Boolean {
             launched += app
@@ -46,7 +49,10 @@ class ActionExecutorTest {
             return storeSucceeds
         }
 
-        override fun openCamera(): Boolean = cameraSucceeds
+        override fun openCamera(): Boolean {
+            cameraAttempts++
+            return cameraSucceeds
+        }
     }
 
     private fun app(packageName: String, label: String) = InstalledApp(packageName, label)
@@ -211,6 +217,60 @@ class ActionExecutorTest {
         assertTrue(result is ExecutionResult.Success)
         assertEquals(listOf(whatsApp), launcher.launched)
         assertEquals("com.whatsapp", (result as ExecutionResult.Success).destination?.id)
+    }
+
+    @Test
+    fun `query merely containing camera does not launch the camera`() {
+        val launcher = FakeLauncher().apply { cameraSucceeds = true }
+        val (executor, _) = executor(emptyList(), launcher)
+        val result = executor.execute(LauncherIntent.OpenApplication("camera scanner"))
+
+        assertTrue(result is ExecutionResult.NotFound)
+        assertTrue((result as ExecutionResult.NotFound).offerPlayStore)
+        assertEquals(0, launcher.cameraAttempts)
+    }
+
+    @Test
+    fun `photos request never falls back to the camera`() {
+        val launcher = FakeLauncher().apply { cameraSucceeds = true }
+        val (executor, _) = executor(emptyList(), launcher)
+        val result = executor.execute(LauncherIntent.OpenApplication("photos"))
+
+        assertTrue(result is ExecutionResult.NotFound)
+        assertTrue((result as ExecutionResult.NotFound).offerPlayStore)
+        assertEquals(0, launcher.cameraAttempts)
+    }
+
+    @Test
+    fun `watched aliases launch Watched while search intents open the browser`() {
+        val watched = app("com.watched.mobile", "Watched")
+        val parser = IntentParser()
+        val known = AppAliases.knownAliases()
+        val launcher = FakeLauncher()
+        val (executor, _) = executor(listOf(whatsApp, watched), launcher)
+
+        val open = parser.parse("watch movies", known)
+        val openResult = executor.execute(open)
+        assertTrue(open is LauncherIntent.OpenApplication)
+        assertTrue(openResult is ExecutionResult.Success)
+        assertEquals(listOf(watched), launcher.launched)
+        assertTrue(launcher.urls.isEmpty())
+
+        launcher.launched.clear()
+        val searches = listOf(
+            "search for movies" to "movies",
+            "best TV shows of 2026" to "best TV shows of 2026",
+            "search for web series" to "web series",
+            "find movies near me" to "movies near me",
+        )
+        searches.forEach { (input, expectedQuery) ->
+            val intent = parser.parse(input, known)
+            assertTrue("Expected a web search for $input", intent is LauncherIntent.WebSearch)
+            assertEquals(expectedQuery, (intent as LauncherIntent.WebSearch).query)
+            assertTrue(executor.execute(intent) is ExecutionResult.Success)
+        }
+        assertTrue(launcher.launched.isEmpty())
+        assertEquals(4, launcher.urls.size)
     }
 
     @Test

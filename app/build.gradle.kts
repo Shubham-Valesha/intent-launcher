@@ -44,8 +44,8 @@ android {
         applicationId = "com.intentlauncher.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 5
+        versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

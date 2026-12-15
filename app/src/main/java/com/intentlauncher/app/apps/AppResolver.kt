@@ -98,7 +98,12 @@ interface AppCatalog {
  */
 class AppResolver {
 
-    fun resolve(query: String, installedApps: List<InstalledApp>): AppResolution {
+    fun resolve(
+        query: String,
+        installedApps: List<InstalledApp>,
+        preferredBrowserPackage: String? = null,
+        browserPackages: List<String> = emptyList(),
+    ): AppResolution {
         val normalized = TextNormalizer.normalize(query)
         val launchable = installedApps
             .filter { it.hasLaunchIntent }
@@ -106,6 +111,53 @@ class AppResolver {
 
         if (normalized.isBlank()) {
             return AppResolution.NotFound(query.trim(), emptyList())
+        }
+
+        // "Browser" means the system's default browser, not a hardcoded app.
+        // When the OS has no explicit default and several handlers exist, ask
+        // the user instead of guessing Chrome.
+        if (normalized in BROWSER_QUERIES) {
+            val installedBrowsers = browserPackages
+                .mapNotNull { pkg -> launchable.firstOrNull { it.packageName == pkg } }
+                .distinctBy { it.packageName }
+            val preferred = preferredBrowserPackage?.let { pkg ->
+                launchable.firstOrNull { it.packageName == pkg }?.takeIf { app ->
+                    browserPackages.isEmpty() ||
+                        installedBrowsers.any { it.packageName == app.packageName }
+                }
+            }
+            if (preferred != null) {
+                val candidate = AppCandidate(
+                    app = preferred,
+                    score = ALIAS_SCORE,
+                    kind = MatchKind.ALIAS,
+                    matchedTerm = normalized,
+                )
+                return AppResolution.ExactMatch(query.trim(), preferred, candidate)
+            }
+            if (installedBrowsers.size == 1) {
+                val onlyBrowser = installedBrowsers.single()
+                val candidate = AppCandidate(
+                    app = onlyBrowser,
+                    score = ALIAS_SCORE,
+                    kind = MatchKind.ALIAS,
+                    matchedTerm = normalized,
+                )
+                return AppResolution.ExactMatch(query.trim(), onlyBrowser, candidate)
+            }
+            if (installedBrowsers.size > 1) {
+                val candidates = installedBrowsers
+                    .sortedBy { it.label.lowercase(Locale.ROOT) }
+                    .map { app ->
+                        AppCandidate(
+                            app = app,
+                            score = ALIAS_SCORE,
+                            kind = MatchKind.ALIAS,
+                            matchedTerm = normalized,
+                        )
+                    }
+                return AppResolution.Ambiguous(query.trim(), candidates)
+            }
         }
 
         val aliasTerms = AppAliases.termsFor(normalized)
@@ -179,15 +231,19 @@ class AppResolver {
         if (term.isBlank()) return null
         val label = app.normalizedLabel
         val packageName = app.normalizedPackage
+        // Query terms are normalized (dots become spaces), so compare the
+        // package name in the same form. Otherwise package-name alias hints
+        // and exact package requests could never match.
+        val normalizedPackage = TextNormalizer.normalize(packageName)
         val packageSegment = packageName.substringAfterLast('.')
 
         fun candidate(score: Int, kind: MatchKind) = AppCandidate(app, score, kind, term)
 
-        if (isAlias && (label == term || packageName == term)) {
+        if (isAlias && (label == term || normalizedPackage == term)) {
             return candidate(ALIAS_SCORE, MatchKind.ALIAS)
         }
         if (label == term) return candidate(EXACT_LABEL_SCORE, MatchKind.EXACT_LABEL)
-        if (packageName == term) return candidate(EXACT_PACKAGE_SCORE, MatchKind.EXACT_PACKAGE)
+        if (normalizedPackage == term) return candidate(EXACT_PACKAGE_SCORE, MatchKind.EXACT_PACKAGE)
         if (packageSegment == term) {
             // A package segment like "...youtube.music" is a useful hint, but it
             // is not the same as the app's name, so it stays in the reliable
@@ -199,7 +255,10 @@ class AppResolver {
             return candidate(PREFIX_SCORE, MatchKind.PREFIX)
         }
         if (label.length >= MIN_PREFIX_LENGTH && term.startsWith(label)) {
-            return candidate(REVERSE_PREFIX_SCORE, MatchKind.PREFIX)
+            // A longer request that merely starts with an installed label
+            // ("phonepe" when only "Phone" is installed) must never launch the
+            // shorter app automatically. Keep it as a weak hint only.
+            return candidate(PARTIAL_SCORE, MatchKind.PARTIAL)
         }
 
         val termTokens = term.split(' ').filter { it.isNotBlank() }
@@ -241,10 +300,12 @@ class AppResolver {
         const val EXACT_PACKAGE_SCORE = 870
         const val PACKAGE_SEGMENT_SCORE = 640
         const val PREFIX_SCORE = 620
-        const val REVERSE_PREFIX_SCORE = 600
         const val TOKEN_SCORE = 560
         const val TOKEN_TOKEN_BONUS = 10
         const val PARTIAL_SCORE = 460
+
+        /** Phrases that should open the system default browser when known. */
+        private val BROWSER_QUERIES = setOf("browser", "web browser", "default browser")
 
         /** Below this a match is too weak to launch anything. */
         const val MIN_RELIABLE_SCORE = 560

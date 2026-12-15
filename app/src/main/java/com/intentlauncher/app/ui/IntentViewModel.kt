@@ -45,10 +45,7 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
     val state: StateFlow<IntentUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { appRepository.loadLaunchableApps() }
-            _state.update { it.copy(suggestions = buildSuggestions()) }
-        }
+        refreshApps()
         viewModelScope.launch {
             memory.state.collect { remembered ->
                 _state.update { current ->
@@ -60,6 +57,14 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }
+        }
+    }
+
+    /** Re-reads installed apps so newly installed or removed apps are reflected. */
+    fun refreshApps() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { appRepository.loadLaunchableApps() }
+            _state.update { it.copy(suggestions = buildSuggestions()) }
         }
     }
 
@@ -186,7 +191,9 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
     fun clearTransientState(): Boolean {
         val current = _state.value
         if (current.settingsOpen) {
-            _state.update { it.copy(settingsOpen = false) }
+            _state.update {
+                it.copy(settingsOpen = false, focusRequest = it.focusRequest + 1)
+            }
             return true
         }
 
@@ -208,7 +215,7 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
         _state.update {
             it.copy(query = query, feedback = null, nearbyApps = emptyList())
         }
-        execute(intentParser.parse(query))
+        execute(intentParser.parse(query, appRepository.knownAppPhrases()))
     }
 
     private fun execute(intent: LauncherIntent) {

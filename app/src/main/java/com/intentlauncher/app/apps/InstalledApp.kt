@@ -1,6 +1,7 @@
 package com.intentlauncher.app.apps
 
 import com.intentlauncher.app.intent.TextNormalizer
+import java.util.Locale
 
 /**
  * An installed application the user can launch.
@@ -16,7 +17,7 @@ data class InstalledApp(
     val hasLaunchIntent: Boolean = true,
 ) {
     val normalizedLabel: String = TextNormalizer.normalize(label)
-    val normalizedPackage: String = packageName.lowercase()
+    val normalizedPackage: String = packageName.lowercase(Locale.ROOT)
 
     override fun toString(): String = "$label ($packageName)"
 }

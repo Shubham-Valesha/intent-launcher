@@ -115,10 +115,8 @@ class ActionExecutor(
         }
     }
 
-    private fun isCameraQuery(query: String): Boolean {
-        val normalized = TextNormalizer.normalize(query)
-        return normalized in CAMERA_QUERIES || normalized.contains("camera")
-    }
+    private fun isCameraQuery(query: String): Boolean =
+        TextNormalizer.normalize(query) in CAMERA_QUERIES
 
     companion object {
         const val WEB_SEARCH_ID = "google_search"
@@ -130,10 +128,12 @@ class ActionExecutor(
             "camera",
             "camera app",
             "photo",
-            "photos",
             "picture",
             "pictures",
             "selfie",
+            "photograph",
+            "photographs",
+            "dslr",
             TextNormalizer.normalize(IntentParser.CAMERA_TARGET),
         )
     }

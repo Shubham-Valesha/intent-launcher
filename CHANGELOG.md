@@ -11,6 +11,50 @@ All notable changes to this project are documented here. The format follows
 - Compound command support with disambiguation
 - Localisation beyond English
 
+## [3.0] - 2026-12-15
+
+Major reliability and device-compatibility release. Natural-language parsing, installed-app matching,
+default-browser resolution, and launcher focus/lifecycle behavior are hardened while preserving the
+local-first, no-permissions design.
+
+### Added
+
+- **Dynamic browser discovery.** `browser`, `web browser`, and `default browser` resolve through the
+  system's default HTTPS/VIEW handler. A single installed handler is selected automatically, while
+  multiple handlers without an explicit default show a chooser instead of guessing Chrome.
+- **Broader installed-app and alias coverage**, including Watched movie/TV aliases, regional and
+  daily-use apps, package-name hints, and recognition of bare multi-word app names such as
+  `Google Maps`, `YouTube Music`, and `Play Store`.
+- **124 JVM unit tests** across parsing, matching, execution, and privacy behavior, plus **11 Compose
+  instrumentation tests** covering the home screen, ambiguity selection, memory, settings, and
+  caret placement.
+
+### Changed
+
+- Parser precedence now handles open verbs, camera phrases, known multi-word app names, search verbs,
+  web-request phrases, and bare single-word app names consistently.
+- Camera fallback uses an exact normalized query set and no longer treats arbitrary phrases containing
+  `camera` or `photos` as camera requests.
+- App matching normalizes package-name aliases, rejects longer requests that merely start with a
+  shorter installed label (such as `phonepe` when only `phone` is installed), and refreshes the
+  installed-app catalog when returning to Home.
+- Settings closes with Done or Back restore input focus and the keyboard; landscape uses display
+  orientation, the clock follows the 12/24-hour system setting, and prefilled suggestions place the
+  caret at the end.
+- Role request and fallback intents now preserve activity-result delivery, and the manifest includes
+  `IMAGE_CAPTURE` package visibility for camera compatibility.
+- Version is now 3.0 (versionCode 5).
+
+### Fixed
+
+- `photos` opens Google Photos and `gallery` opens Nothing Gallery directly when both are installed;
+  missing results show Play Store/search recovery instead of falling back to the camera.
+- Explicit web searches such as `search for movies` remain searches instead of being hijacked by
+  app aliases.
+- Closing in-app Settings via Done or Back reliably restores focus to the intention field.
+- Removed silent Chrome fallback when multiple browsers are installed without an explicit default.
+- Politeness stripping now handles trailing punctuation after polite openers.
+
 ## [0.2.1] - 2026-12-14
 
 Stabilisation release. No changes to the core intent engine or the unlock experience; the focus is

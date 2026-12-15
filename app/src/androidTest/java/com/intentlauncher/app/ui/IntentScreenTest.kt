@@ -1,9 +1,14 @@
 package com.intentlauncher.app.ui
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
@@ -34,6 +39,9 @@ class IntentScreenTest {
 
     private fun render(
         state: IntentUiState,
+        liveState: MutableState<IntentUiState>? = null,
+        onQueryChange: (String) -> Unit = {},
+        onSuggestionClick: (Suggestion) -> Unit = {},
         onCandidateSelected: (InstalledApp) -> Unit = {},
         onOpenSettings: () -> Unit = {},
         onClearAll: () -> Unit = {},
@@ -41,12 +49,12 @@ class IntentScreenTest {
         compose.setContent {
             IntentLauncherTheme {
                 IntentScreen(
-                    state = state,
+                    state = liveState?.value ?: state,
                     isDefaultLauncher = true,
                     roleNotice = null,
-                    onQueryChange = {},
+                    onQueryChange = onQueryChange,
                     onSubmit = {},
-                    onSuggestionClick = {},
+                    onSuggestionClick = onSuggestionClick,
                     onRecentActionClick = {},
                     onCandidateSelected = onCandidateSelected,
                     onNearbyAppClick = {},
@@ -259,5 +267,36 @@ class IntentScreenTest {
         compose.onNodeWithText("Clear all").performClick()
 
         compose.runOnIdle { assertEquals(1, clearAllCalls) }
+    }
+
+    @Test
+    fun tappingSearchGooglePrefillsAndTypingAppendsToTheQuery() {
+        val liveState = mutableStateOf(IntentUiState())
+        render(
+            state = IntentUiState(),
+            liveState = liveState,
+            onQueryChange = { text ->
+                liveState.value = liveState.value.copy(query = text)
+            },
+            onSuggestionClick = { suggestion ->
+                if (suggestion.prefillOnly) {
+                    liveState.value = liveState.value.copy(
+                        query = suggestion.query,
+                        focusRequest = liveState.value.focusRequest + 1,
+                    )
+                }
+            },
+        )
+
+        compose.onNodeWithText("Search Google").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // The caret must land after the prefilled "Search " so typing builds
+        // "Search news", not "newsSearch ".
+        compose.onNode(hasSetTextAction()).performTextInput("news")
+
+        compose.runOnIdle {
+            assertEquals("Search news", liveState.value.query)
+        }
     }
 }

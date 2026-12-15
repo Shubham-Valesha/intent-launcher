@@ -173,14 +173,21 @@ class AppResolverTest {
     }
 
     @Test
-    fun `photos request is ambiguous when gallery is also installed`() {
+    fun `photos resolves google photos directly even when gallery is installed`() {
         val result = resolver.resolve("photos", listOf(googlePhotos, gallery))
-        assertTrue(result is AppResolution.Ambiguous)
-        val ambiguous = result as AppResolution.Ambiguous
-        assertEquals(
-            setOf(googlePhotos, gallery),
-            ambiguous.candidates.map { it.app }.toSet(),
-        )
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(googlePhotos, exact.app)
+        assertEquals(MatchKind.ALIAS, exact.candidate.kind)
+    }
+
+    @Test
+    fun `gallery resolves nothing gallery directly even when photos is installed`() {
+        val result = resolver.resolve("gallery", listOf(googlePhotos, gallery))
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(gallery, exact.app)
+        assertEquals(MatchKind.ALIAS, exact.candidate.kind)
     }
 
     @Test
@@ -197,5 +204,216 @@ class AppResolverTest {
         val result = resolver.resolve("calendar", listOf(googleCalendar))
         assertTrue(result is AppResolution.ExactMatch)
         assertEquals(googleCalendar, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `longer missing app name never launches a shorter installed app`() {
+        val phone = app("com.google.android.dialer", "Phone")
+        val result = resolver.resolve("phonepe", listOf(phone))
+        assertTrue(result is AppResolution.NotFound)
+    }
+
+    @Test
+    fun `google pay is not satisfied by the google app`() {
+        val google = app("com.google.android.googlequicksearchbox", "Google")
+        val result = resolver.resolve("google pay", listOf(google))
+        assertTrue(result is AppResolution.NotFound)
+    }
+
+    @Test
+    fun `package alias resolves an app whose label differs`() {
+        val localizedMusic = app("com.google.android.apps.youtube.music", "YT Music")
+        val result = resolver.resolve("youtube music", listOf(youtube, localizedMusic))
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(localizedMusic, exact.app)
+        assertEquals(MatchKind.ALIAS, exact.candidate.kind)
+    }
+
+    @Test
+    fun `exact package name resolves the app`() {
+        val result = resolver.resolve("com.whatsapp", listOf(whatsApp))
+        assertTrue(result is AppResolution.ExactMatch)
+        val exact = result as AppResolution.ExactMatch
+        assertEquals(whatsApp, exact.app)
+        assertEquals(MatchKind.EXACT_PACKAGE, exact.candidate.kind)
+    }
+
+    @Test
+    fun `movie and tv phrases resolve the Watched app`() {
+        val watched = app("com.watched.mobile", "Watched")
+        listOf(
+            "watched",
+            "movie",
+            "movies",
+            "tv shows",
+            "web series",
+        ).forEach { query ->
+            val result = resolver.resolve(query, listOf(whatsApp, youtube, watched))
+            assertTrue("Expected Watched for $query", result is AppResolution.ExactMatch)
+            assertEquals(watched, (result as AppResolution.ExactMatch).app)
+        }
+    }
+
+    @Test
+    fun `browser resolves to the preferred default browser`() {
+        val aerium = app("com.aeriumbrowser.android", "Aerium")
+        val result = resolver.resolve(
+            "browser",
+            listOf(chrome, aerium),
+            preferredBrowserPackage = aerium.packageName,
+        )
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(aerium, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `browser falls back to the alias when no preference is available`() {
+        val result = resolver.resolve("browser", listOf(chrome))
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(chrome, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `browser resolves chrome when chrome is the system default`() {
+        val aerium = app("com.aeriumbrowser.android", "Aerium")
+        val result = resolver.resolve(
+            "browser",
+            listOf(chrome, aerium),
+            preferredBrowserPackage = chrome.packageName,
+            browserPackages = listOf(chrome.packageName, aerium.packageName),
+        )
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(chrome, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `browser resolves the only installed handler when no default is set`() {
+        val aerium = app("com.aeriumbrowser.android", "Aerium")
+        val result = resolver.resolve(
+            "browser",
+            listOf(chrome, aerium),
+            preferredBrowserPackage = null,
+            browserPackages = listOf(aerium.packageName),
+        )
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(aerium, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `browser asks when several handlers exist and no explicit default is set`() {
+        val aerium = app("com.aeriumbrowser.android", "Aerium")
+        val result = resolver.resolve(
+            "web browser",
+            listOf(chrome, aerium),
+            preferredBrowserPackage = null,
+            browserPackages = listOf(chrome.packageName, aerium.packageName),
+        )
+        assertTrue(result is AppResolution.Ambiguous)
+        val ambiguous = result as AppResolution.Ambiguous
+        assertEquals(setOf(chrome, aerium), ambiguous.candidates.map { it.app }.toSet())
+    }
+
+    @Test
+    fun `a resolver activity package is not mistaken for a browser default`() {
+        val aerium = app("com.aeriumbrowser.android", "Aerium")
+        val result = resolver.resolve(
+            "default browser",
+            listOf(chrome, aerium),
+            preferredBrowserPackage = "android",
+            browserPackages = listOf(chrome.packageName, aerium.packageName),
+        )
+        assertTrue(result is AppResolution.Ambiguous)
+        assertEquals(
+            setOf(chrome, aerium),
+            (result as AppResolution.Ambiguous).candidates.map { it.app }.toSet(),
+        )
+    }
+
+    @Test
+    fun `google resolves the google app even when chrome is also installed`() {
+        val google = app("com.google.android.googlequicksearchbox", "Google")
+        val result = resolver.resolve("google", listOf(google, chrome))
+        assertTrue(result is AppResolution.ExactMatch)
+        assertEquals(google, (result as AppResolution.ExactMatch).app)
+    }
+
+    @Test
+    fun `jio resolves myjio rather than the carrier sim toolkit`() {
+        val simToolkit = app("com.android.stk", "JIO")
+        val myJio = app("com.jio.myjio", "MyJio")
+        listOf("jio", "myjio", "my jio").forEach { query ->
+            val result = resolver.resolve(query, listOf(simToolkit, myJio))
+            assertTrue("Expected MyJio for $query", result is AppResolution.ExactMatch)
+            assertEquals(myJio, (result as AppResolution.ExactMatch).app)
+        }
+    }
+
+    @Test
+    fun `aliases for apps installed on the device resolve their intended packages`() {
+        val health = app("com.fitbit.FitbitMobile", "Health")
+        val famApp = app("com.fampay.in", "FamApp")
+        val findHub = app("com.google.android.apps.adm", "Find Hub")
+        val notebook = app("com.google.android.apps.labs.language.tailwind", "Notebook")
+        val flow = app("com.google.android.apps.labs.whisk", "Flow")
+        val googleTv = app("com.google.android.videos", "Google TV")
+        val pocketPal = app("com.pocketpalai", "PocketPal")
+        val exteraGram = app("com.exteragram.messenger", "exteraGram")
+        val aaBrowser = app("com.kododake.aabrowser.aaad_203824", "AABrowser")
+        val breezy = app("org.breezyweather", "Weather")
+        val nothingWeather = app("com.nothing.weather", "Weather")
+        val installedHere = listOf(
+            health, famApp, findHub, notebook, flow, googleTv, pocketPal,
+            exteraGram, aaBrowser, breezy, nothingWeather,
+        )
+
+        val expected = mapOf(
+            "fitbit" to health,
+            "fampay" to famApp,
+            "find my device" to findHub,
+            "notebooklm" to notebook,
+            "notebook lm" to notebook,
+            "whisk" to flow,
+            "google tv" to googleTv,
+            "pocket pal" to pocketPal,
+            "extera gram" to exteraGram,
+            "aa browser" to aaBrowser,
+            "breezy" to breezy,
+            "breezy weather" to breezy,
+            "nothing weather" to nothingWeather,
+        )
+        expected.forEach { (query, app) ->
+            val result = resolver.resolve(query, installedHere, preferredBrowserPackage = null)
+            assertTrue("Expected ${app.label} for $query, got $result", result is AppResolution.ExactMatch)
+            assertEquals(app, (result as AppResolution.ExactMatch).app)
+        }
+    }
+
+    @Test
+    fun `two apps with the same weather label are ambiguous unless disambiguated`() {
+        val breezy = app("org.breezyweather", "Weather")
+        val nothingWeather = app("com.nothing.weather", "Weather")
+        val result = resolver.resolve("weather", listOf(breezy, nothingWeather))
+        assertTrue(result is AppResolution.Ambiguous)
+        assertEquals(
+            setOf(breezy, nothingWeather),
+            (result as AppResolution.Ambiguous).candidates.map { it.app }.toSet(),
+        )
+    }
+
+    @Test
+    fun `youtube and netflix still resolve when car variants are installed`() {
+        val youtubeCar = app("com.google.android.youtube.car", "YouTube (Car)")
+        val netflix = app("com.netflix.mediaclient", "Netflix")
+        val netflixCar = app("com.netflix.mediaclient.car", "Netflix (Car)")
+        val installedHere = listOf(youtube, youtubeCar, netflix, netflixCar)
+
+        val ytResult = resolver.resolve("youtube", installedHere)
+        assertTrue(ytResult is AppResolution.ExactMatch)
+        assertEquals(youtube, (ytResult as AppResolution.ExactMatch).app)
+
+        val nfResult = resolver.resolve("netflix", installedHere)
+        assertTrue(nfResult is AppResolution.ExactMatch)
+        assertEquals(netflix, (nfResult as AppResolution.ExactMatch).app)
     }
 }
