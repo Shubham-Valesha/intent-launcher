@@ -1,6 +1,8 @@
 package com.intentlauncher.app.execution
 
 import com.intentlauncher.app.action.ActionId
+import com.intentlauncher.app.action.ActionParameters
+import com.intentlauncher.app.action.ActionPlan
 import com.intentlauncher.app.action.ActionPlanResult
 import com.intentlauncher.app.action.ActionPlanner
 import com.intentlauncher.app.action.ActionRegistry
@@ -8,9 +10,15 @@ import com.intentlauncher.app.action.CalculatorHandler
 import com.intentlauncher.app.action.OpenApplicationHandler
 import com.intentlauncher.app.action.PlanRejectionKind
 import com.intentlauncher.app.action.WebSearchHandler
+import com.intentlauncher.app.action.handlers.CreateNoteHandler
+import com.intentlauncher.app.action.handlers.CreateReminderHandler
+import com.intentlauncher.app.action.handlers.OpenNavigationHandler
+import com.intentlauncher.app.action.handlers.SetAlarmHandler
+import com.intentlauncher.app.action.handlers.SetTimerHandler
 import com.intentlauncher.app.apps.AppCatalog
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.intent.LauncherIntent
+import java.time.Clock
 
 /**
  * Platform side effects, isolated behind an interface so the action engine
@@ -33,7 +41,12 @@ interface ActionLauncher {
 class ActionExecutor(
     catalog: AppCatalog,
     private val launcher: ActionLauncher,
-    private val planner: ActionPlanner = ActionPlanner(),
+    private val platformDispatcher: PlatformDispatcher = UnavailablePlatformDispatcher,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val planner: ActionPlanner = ActionPlanner(
+        clock = clock,
+        capabilities = platformDispatcher.capabilities,
+    ),
 ) {
 
     private val openApplicationHandler = OpenApplicationHandler(catalog, launcher)
@@ -42,6 +55,11 @@ class ActionExecutor(
             openApplicationHandler,
             WebSearchHandler(launcher),
             CalculatorHandler(),
+            SetTimerHandler(platformDispatcher),
+            SetAlarmHandler(platformDispatcher),
+            OpenNavigationHandler(platformDispatcher),
+            CreateNoteHandler(platformDispatcher),
+            CreateReminderHandler(platformDispatcher),
         ),
     )
 
@@ -55,11 +73,48 @@ class ActionExecutor(
                     planned.message ?: "That request couldn't be completed.",
                 )
 
-                PlanRejectionKind.NOT_SUPPORTED -> ExecutionResult.NotSupported(
-                    planned.message ?: "That action isn't supported yet.",
+                PlanRejectionKind.NOT_SUPPORTED -> {
+                    val message = planned.message ?: "That action isn't supported yet."
+                    when (intent) {
+                        is LauncherIntent.CreateNote -> ExecutionResult.NotSupported(
+                            message = message,
+                            offerSearch = true,
+                            searchQuery = "notes app",
+                        )
+
+                        is LauncherIntent.CreateReminder -> ExecutionResult.NotSupported(
+                            message = message,
+                            offerSearch = true,
+                            searchQuery = "reminders app",
+                        )
+
+                        else -> ExecutionResult.NotSupported(message)
+                    }
+                }
+            }
+        }
+
+    /**
+     * Runs a plan the user explicitly confirmed (notes and reminders).
+     *
+     * A reminder preview carries the timestamp resolved when it was created.
+     * If that time has passed by the time the user confirms, nothing is
+     * dispatched: the user is asked to choose a new time while the original
+     * reminder text stays in the input field.
+     */
+    fun executeConfirmed(plan: ActionPlan): ExecutionResult {
+        if (plan.actionId == ActionId.CREATE_REMINDER) {
+            val params = plan.parameters as? ActionParameters.CreateReminder
+            val timeMillis = params?.timeMillis
+            if (timeMillis != null && timeMillis <= clock.millis()) {
+                return ExecutionResult.Failed(
+                    message = "That reminder time has passed. Nothing was sent. " +
+                        "Choose a new time; your reminder text is still in the input field.",
                 )
             }
         }
+        return registry.executeConfirmed(plan)
+    }
 
     /** Used by suggestion/shortcut taps that already picked a concrete app. */
     fun launchInstalledApp(app: InstalledApp): ExecutionResult =
@@ -97,6 +152,11 @@ class ActionExecutor(
             ActionId.OPEN_APPLICATION,
             ActionId.WEB_SEARCH,
             ActionId.CALCULATE,
+            ActionId.SET_TIMER,
+            ActionId.SET_ALARM,
+            ActionId.OPEN_NAVIGATION,
+            ActionId.CREATE_NOTE,
+            ActionId.CREATE_REMINDER,
         )
     }
 }

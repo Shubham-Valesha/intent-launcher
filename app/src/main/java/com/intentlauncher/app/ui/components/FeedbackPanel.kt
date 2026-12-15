@@ -39,9 +39,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.intentlauncher.app.action.ActionId
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.calculator.CalculationResult
+import com.intentlauncher.app.ui.ConfirmationDetails
 import com.intentlauncher.app.ui.Feedback
 import com.intentlauncher.app.ui.FeedbackTone
 
@@ -61,6 +63,8 @@ fun FeedbackPanel(
     onNearbyAppClick: (InstalledApp) -> Unit,
     onCandidateSelected: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier,
+    onConfirmAction: () -> Unit = {},
+    onCancelAction: () -> Unit = {},
 ) {
     val tint = when (feedback.tone) {
         FeedbackTone.SUCCESS -> MaterialTheme.colorScheme.primary
@@ -112,6 +116,16 @@ fun FeedbackPanel(
             }
         }
 
+        val confirmation = feedback.confirmation
+        if (confirmation != null) {
+            Spacer(Modifier.height(12.dp))
+            ConfirmationCard(
+                confirmation = confirmation,
+                onConfirm = onConfirmAction,
+                onCancel = onCancelAction,
+            )
+        }
+
         if (feedback.offerPlayStore || feedback.offerSearch) {
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -160,6 +174,104 @@ fun FeedbackPanel(
                         text = app.label,
                         onClick = { onNearbyAppClick(app) },
                         leadingIcon = { AppIcon(app.packageName, app.label, size = 18.dp) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Explicit preview before a note or reminder leaves the launcher. Content is
+ * shown only here, never stored, and nothing is handed off until confirmation.
+ */
+@Composable
+private fun ConfirmationCard(
+    confirmation: ConfirmationDetails,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.30f)),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            val isNote = confirmation.actionId == ActionId.CREATE_NOTE
+            Text(
+                text = if (isNote) "NOTE PREVIEW" else "REMINDER DETAILS",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(8.dp))
+
+            if (isNote) {
+                if (!confirmation.title.isNullOrBlank()) {
+                    Text(
+                        text = confirmation.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                if (!confirmation.body.isNullOrBlank()) {
+                    Text(
+                        text = confirmation.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                    )
+                }
+            } else {
+                if (!confirmation.reminderTitle.isNullOrBlank()) {
+                    Text(
+                        text = confirmation.reminderTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text(
+                    text = "When: ${confirmation.reminderTime ?: "No time set"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Confirm the time in your reminders app if needed.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onCancel,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Button(
+                    onClick = onConfirm,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = confirmation.confirmLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
                     )
                 }
             }

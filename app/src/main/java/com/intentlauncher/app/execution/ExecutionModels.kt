@@ -33,6 +33,7 @@ data class ActionDestination(
 /** The outcome categories the UI understands. */
 enum class ExecutionStatus {
     SUCCESS,
+    HANDED_OFF,
     NEEDS_USER_SELECTION,
     NOT_FOUND,
     NEEDS_CONFIRMATION,
@@ -55,6 +56,15 @@ sealed interface ExecutionResult {
         val calculation: CalculationResult? = null,
     ) : ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.SUCCESS
+    }
+
+    /**
+     * An external Android app accepted the hand-off. This is deliberately
+     * distinct from confirmed execution: the receiving app may still ask the
+     * user to confirm or save the action. Never remembered in local memory.
+     */
+    data class HandedOff(val message: String) : ExecutionResult {
+        override val status: ExecutionStatus get() = ExecutionStatus.HANDED_OFF
     }
 
     data class NeedsUserSelection(
@@ -83,12 +93,20 @@ sealed interface ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.NEEDS_CONFIRMATION
     }
 
-    /** A recognized action/operator that this version does not implement. */
-    data class NotSupported(val message: String) : ExecutionResult {
+    /** A recognized action/operator that this version/device cannot perform. */
+    data class NotSupported(
+        val message: String,
+        val offerSearch: Boolean = false,
+        val searchQuery: String = "",
+    ) : ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.NOT_SUPPORTED
     }
 
-    data class Failed(val message: String) : ExecutionResult {
+    data class Failed(
+        val message: String,
+        val offerSearch: Boolean = false,
+        val searchQuery: String = "",
+    ) : ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.FAILED
     }
 

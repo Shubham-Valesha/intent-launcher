@@ -25,4 +25,15 @@ class ActionRegistry(handlers: List<ActionHandler>) {
             ?: return ExecutionResult.NotSupported("That action isn't supported yet.")
         return handler.execute(plan)
     }
+
+    /**
+     * Runs a plan after the user explicitly confirmed it in the UI. Still
+     * requires a registered handler and typed parameters, but skips the
+     * confirmation gate.
+     */
+    fun executeConfirmed(plan: ActionPlan): ExecutionResult {
+        val handler = handlersById[plan.actionId]
+            ?: return ExecutionResult.NotSupported("That action isn't supported yet.")
+        return handler.execute(plan)
+    }
 }

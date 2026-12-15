@@ -1,5 +1,6 @@
 package com.intentlauncher.app.ui
 
+import com.intentlauncher.app.action.ActionId
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.calculator.CalculationResult
@@ -29,6 +30,18 @@ data class Feedback(
     val candidates: List<AppCandidate> = emptyList(),
     /** Present when a built-in calculation succeeded; renders the result card. */
     val calculation: CalculationResult? = null,
+    /** Present when the action needs an explicit preview/confirmation step. */
+    val confirmation: ConfirmationDetails? = null,
+)
+
+/** User-facing preview shown before a note or reminder is handed off. */
+data class ConfirmationDetails(
+    val actionId: ActionId,
+    val confirmLabel: String,
+    val title: String? = null,
+    val body: String? = null,
+    val reminderTitle: String? = null,
+    val reminderTime: String? = null,
 )
 
 data class IntentUiState(

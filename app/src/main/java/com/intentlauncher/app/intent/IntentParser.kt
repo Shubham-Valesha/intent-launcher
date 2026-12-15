@@ -13,6 +13,7 @@ import java.util.Locale
  */
 class IntentParser(
     private val calculatorInterpreter: CalculatorInterpreter = CalculatorInterpreter(),
+    private val everydayActions: EverydayActionParser = EverydayActionParser(),
 ) {
 
     /**
@@ -26,6 +27,12 @@ class IntentParser(
         if (text.isBlank()) return LauncherIntent.Unknown
 
         val lower = text.lowercase(Locale.ROOT)
+
+        // Specific everyday action phrases ("set a timer for 15 minutes",
+        // "wake me up at 6:30 AM") run before generic open/search verbs but are
+        // anchored tightly enough that "open timer" or "search for a timer app"
+        // still keeps its original app/search behavior.
+        everydayActions.parse(text)?.let { return it }
 
         consumeVerb(lower, OPEN_VERBS)?.let { verb ->
             val rawTarget = text.substring(verb.length).trim()

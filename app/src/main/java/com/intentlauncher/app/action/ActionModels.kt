@@ -7,6 +7,11 @@ enum class ActionId {
     OPEN_APPLICATION,
     WEB_SEARCH,
     CALCULATE,
+    SET_TIMER,
+    SET_ALARM,
+    OPEN_NAVIGATION,
+    CREATE_NOTE,
+    CREATE_REMINDER,
 }
 
 /** How certain the interpreter is about the classified action. */
@@ -34,6 +39,33 @@ sealed interface ActionParameters {
     data class OpenApplication(val appQuery: String) : ActionParameters
     data class WebSearch(val query: String) : ActionParameters
     data class Calculate(val problem: CalculationProblem) : ActionParameters
+    data class SetTimer(
+        val durationSeconds: Int,
+        val label: String? = null,
+    ) : ActionParameters
+
+    data class SetAlarm(
+        val hour: Int,
+        val minute: Int,
+        val label: String? = null,
+    ) : ActionParameters
+
+    data class OpenNavigation(
+        val destination: String,
+        val preferGoogleMaps: Boolean = false,
+    ) : ActionParameters
+
+    data class CreateNote(
+        val title: String? = null,
+        val body: String? = null,
+    ) : ActionParameters
+
+    data class CreateReminder(
+        val title: String,
+        val text: String? = null,
+        val timeMillis: Long? = null,
+        val timeLabel: String? = null,
+    ) : ActionParameters
 }
 
 /**

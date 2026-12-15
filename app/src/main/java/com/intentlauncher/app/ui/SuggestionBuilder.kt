@@ -56,6 +56,11 @@ object SuggestionBuilder {
 
             is LauncherIntent.WebSearch -> true
             is LauncherIntent.Calculate -> true
+            is LauncherIntent.SetTimer -> true
+            is LauncherIntent.SetAlarm -> true
+            is LauncherIntent.OpenNavigation -> true
+            is LauncherIntent.CreateNote -> true
+            is LauncherIntent.CreateReminder -> true
             LauncherIntent.Unknown -> false
         }
     }

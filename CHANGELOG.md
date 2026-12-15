@@ -11,6 +11,102 @@ All notable changes to this project are documented here. The format follows
 - Compound command support with disambiguation
 - Localisation beyond English
 
+## [3.2] - 2026-12-15
+
+Everyday Android actions built on the 3.1 Action Engine: timer and alarm hand-offs, maps
+lookups, and confirmed note/reminder creation. Everything stays local, deterministic, and free of
+runtime permissions.
+
+### Added
+
+- **Timer hand-off.** `Set a timer for 15 minutes` (or `Set a 15 minute timer called Tea`)
+  validates seconds, minutes, and hours up to a documented **24-hour (86,400 s) maximum**, then
+  builds `AlarmClock.ACTION_SET_TIMER` with `EXTRA_LENGTH` and optional `EXTRA_MESSAGE`. It never
+  sets `EXTRA_SKIP_UI=true`; feedback says the clock app was opened and asks the user to confirm
+  there.
+- **Alarm hand-off.** `Set an alarm for 7 AM` / `Wake me up at 6:30 PM` validates explicit
+  12-hour AM/PM or 24-hour times, rejects bare ambiguous hours, and builds
+  `AlarmClock.ACTION_SET_ALARM` with `EXTRA_HOUR`, `EXTRA_MINUTES`, and optional
+  `EXTRA_MESSAGE`. No date, repeat pattern, or `EXTRA_SKIP_UI` is invented.
+- **Maps lookup.** `Navigate to <place>` / `Directions to <place>` builds a documented
+  `ACTION_VIEW` `geo:0,0?q=<encoded destination>` URI with Android `Uri.Builder` helpers. No
+  coordinates, geocoding, or current location are used. Multiple handlers get the system chooser,
+  no app is silently forced (the Google-specific URI is used only when the user explicitly asks for
+  Google Maps), and the result reads `Opening <destination> in Maps.` rather than claiming
+  navigation started.
+- **Notes with preview and confirmation.** `Save a note about Android development` /
+  `Create a note titled Groceries with body milk and eggs` shows a **NOTE PREVIEW** before any
+  hand-off. Only an explicit **Share note** tap opens the system share chooser with
+  `Intent.ACTION_SEND`, MIME type `text/plain`, `EXTRA_SUBJECT` for the title, and `EXTRA_TEXT`
+  for the body. This interoperability path was verified on a physical device to prefill Google
+  Keep's share receiver with the previewed title and body; no package is forced and other receivers
+  may present or ignore fields differently. Feedback asks the user to pick an app and save there,
+  and never claims the note was transferred or saved.
+- **Reminders with confirmation, calendar dates, and expiry safety.** `Remind me to call Mom` and
+  confident times such as `tomorrow at 5 PM`, `tomorrow at 18:30`, `in 30 minutes`, or calendar
+  dates such as `25 December at 9 AM`, `25/12 at 18:30`, `25/12/2026 at 09:15` show
+  **REMINDER DETAILS** with the interpreted date/time before hand-off. Numeric dates use the
+  documented **DD/MM** convention; invalid days/months, non-four-digit years, bare weekday wording,
+  a bare `tomorrow`, or a bare `at 5 PM` are rejected or ask for clarification instead of guessed.
+  Yearless dates resolve to their next occurrence and the preview shows the full year; explicit
+  past dates and past times today are rejected. Confirmation revalidates the planned timestamp
+  against the current clock (`Clock` injectable for tests); an expired preview dispatches nothing,
+  asks for a new time, and leaves the original reminder text in the input field. The confirmed
+  action sends `Intent.ACTION_CREATE_REMINDER` with `EXTRA_TITLE`, optional `EXTRA_TEXT`, and
+  optional `EXTRA_TIME` on **Android 11 (API 30) and newer**; API 29 explains the unsupported
+  limit. The launcher has no background scheduler and says to save the reminder in the receiving
+  app.
+- **Dedicated handlers and platform boundary.** `SetTimerHandler`, `SetAlarmHandler`,
+  `OpenNavigationHandler`, `CreateNoteHandler`, and `CreateReminderHandler` live under
+  `action/handlers/`. A pure `PlatformIntentBuilder` describes actions/extras/URIs and API guards,
+  while `AndroidPlatformDispatcher` performs `queryIntentActivities` resolution, chooser creation,
+  `startActivity`, and typed `NoHandler` / `SecurityDenied` / `Failed` outcomes, including
+  `ActivityNotFoundException` and `SecurityException` handling. The dispatcher is injectable for
+  tests, and no third-party app is required by the test suite.
+- **Explicit confirmation gate and new status.** `ExecutionStatus.HANDED_OFF` and
+  `ExecutionResult.HandedOff` distinguish an accepted hand-off from confirmed execution.
+  Notes and reminders use `REQUIRES_CONFIRMATION`; `ActionRegistry.executeConfirmed(plan)` runs
+  only after an explicit UI confirmation. `NotSupported` and `Failed` carry optional recovery
+  search fields so failures show safe alternatives.
+- **Scoped platform access.** The manifest adds only the normal
+  `com.android.alarm.permission.SET_ALARM` permission (required by clock timer/alarm intents) plus
+  scoped `<queries>` entries for `SET_TIMER`, `SET_ALARM`, `SEND` (`text/plain`),
+  `CREATE_REMINDER`, `geo`, and `google.navigation`. No `INTERNET`, `QUERY_ALL_PACKAGES`, location,
+  contacts, or storage access was added.
+- **Coverage.** **223 JVM unit tests pass**, adding duration/time parsing, 24-hour times,
+  month-name/DD-MM/explicit-year dates, midnight/month/year rollovers, leap days, timezone-sensitive
+  conversion, reminder ambiguity, expired-preview revalidation, parser precedence,
+  validation/limits, API guards at 29/30/31/33/34/36, `ACTION_SEND` note extras, intent
+  extras/URI construction, handlers, confirmation gating, and no-memory-persistence checks. Compose
+  and executor instrumentation grows to **35 tests**, covering timer/alarm/maps feedback, note
+  preview/share, reminder details, cancel/confirm, share-failure recovery, Back/Home clearing of
+  pending confirmations, expired reminder previews, and fake-dispatcher executor flows. All 35 pass
+  on the connected Nothing Phone 2 (Android 16 / API 36).
+
+### Changed
+
+- `IntentParser` runs anchored everyday-action detectors (`EverydayActionParser`) before generic
+  open/search verbs, preserving precedence: `Calculate 15 * 20` stays a calculation,
+  `Search for a timer app` and `Search for notes apps` stay searches, `Open Google Maps` and
+  `Open my reminders app` stay app launches, and `Navigate to Google Maps` is navigation.
+- Notes and reminders never store their title/body/time or destinations in optional launcher
+  memory; hand-off results are not recorded as remembered destinations.
+- Version is now 3.2 (versionCode 7).
+
+### Limitations
+
+- Note sharing uses `ACTION_SEND` `text/plain` with `EXTRA_SUBJECT` and `EXTRA_TEXT`. Google Keep
+  was verified on a physical device to prefill its editor from these extras, but other receiving
+  apps may present, combine, or ignore fields differently; Intent Launcher never forces a package
+  and never claims the note was transferred or saved. The user picks the app and saves in it.
+- Reminder dates without a year resolve deterministically to the next occurrence and the full
+  interpreted date is shown in the preview before confirmation. Calendar support covers explicit
+  dates recognized by the English parser (month names, `DD/MM`, `DD/MM/YYYY`); vague weekday wording
+  and malformed or ambiguous numeric dates are rejected rather than guessed.
+- API 29/30/31/33/34 runtime testing was not repeated for 3.2 because no emulator was available;
+  those levels are covered by JVM API-guard tests at 29/30/31/33/34/36 and the minSdk 29 baseline.
+  The debug build and all 35 instrumentation tests were verified on Android 16 / API 36.
+
 ## [3.1] - 2026-12-15
 
 Action Engine foundation and the first built-in action: a local, bounded calculator. The launcher

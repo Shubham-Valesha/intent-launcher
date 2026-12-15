@@ -60,17 +60,17 @@ class CalculatorScreenTest {
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
         }
-        field().performClick()
+        field().performScrollTo().performClick()
         field().performTextInput(query)
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
         compose.waitForIdle()
     }
 
     private fun replaceQuery(query: String) {
-        field().performClick()
+        field().performScrollTo().performClick()
         field().performTextClearance()
         field().performTextInput(query)
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
         compose.waitForIdle()
     }
 

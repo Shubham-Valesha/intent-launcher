@@ -2,8 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
+        Normal permission required by AlarmClock ACTION_SET_TIMER /
+        ACTION_SET_ALARM receivers. It is granted automatically at install and
+        does not read or change existing alarms. No other permissions are used.
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
         Package visibility (Android 11+): we only need to see launchable apps,
-        the current Home app and apps that can handle a web view intent.
+        the current Home app and apps that can handle our hand-off intents.
         We deliberately do NOT request QUERY_ALL_PACKAGES.
     -->
     <queries>
@@ -22,6 +29,27 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.CREATE_REMINDER" />
         </intent>
         <intent>
             <action android:name="android.media.action.STILL_IMAGE_CAMERA" />

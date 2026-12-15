@@ -117,6 +117,8 @@ fun IntentScreen(
     onSetDefaultClick: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onDismissRoleNotice: () -> Unit,
+    onConfirmAction: () -> Unit = {},
+    onCancelAction: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -241,6 +243,14 @@ fun IntentScreen(
                                 onOpenPlayStore = onOpenPlayStore,
                                 onNearbyAppClick = onNearbyAppClick,
                                 onCandidateSelected = onCandidateSelected,
+                                onConfirmAction = {
+                                    keyboard?.hide()
+                                    onConfirmAction()
+                                },
+                                onCancelAction = {
+                                    keyboard?.hide()
+                                    onCancelAction()
+                                },
                             )
 
                             ShortcutsAndSuggestions(
@@ -293,6 +303,14 @@ fun IntentScreen(
                             onOpenPlayStore = onOpenPlayStore,
                             onNearbyAppClick = onNearbyAppClick,
                             onCandidateSelected = onCandidateSelected,
+                            onConfirmAction = {
+                                keyboard?.hide()
+                                onConfirmAction()
+                            },
+                            onCancelAction = {
+                                keyboard?.hide()
+                                onCancelAction()
+                            },
                         )
 
                         ShortcutsAndSuggestions(
@@ -378,6 +396,8 @@ private fun FeedbackSection(
     onOpenPlayStore: () -> Unit,
     onNearbyAppClick: (InstalledApp) -> Unit,
     onCandidateSelected: (InstalledApp) -> Unit,
+    onConfirmAction: () -> Unit,
+    onCancelAction: () -> Unit,
 ) {
     AnimatedVisibility(
         visible = state.feedback != null,
@@ -393,6 +413,8 @@ private fun FeedbackSection(
                 onOpenPlayStore = onOpenPlayStore,
                 onNearbyAppClick = onNearbyAppClick,
                 onCandidateSelected = onCandidateSelected,
+                onConfirmAction = onConfirmAction,
+                onCancelAction = onCancelAction,
                 modifier = Modifier.padding(top = if (compact) 0.dp else 18.dp),
             )
         }

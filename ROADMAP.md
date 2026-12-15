@@ -1,8 +1,8 @@
 # Intent Launcher — Product Roadmap
 
 **Product direction:** Personal Operating Platform  
-**Current baseline:** Intent Launcher 3.1 (`versionCode 6`)  
-**Next milestone:** 3.2 - Everyday Android actions
+**Current baseline:** Intent Launcher 3.2 (`versionCode 7`)
+**Next milestone:** 3.3 - Compound intentions and workflows
 
 Intent Launcher is evolving from an app-opening launcher into an intent-driven interface for accomplishing tasks on Android. The user expresses an outcome in natural language; Intent Launcher interprets the request, constructs a safe and explainable action plan, and executes it through built-in capabilities or supported Android applications.
 
@@ -42,6 +42,8 @@ Applications are destinations and tools, not the product's organizing principle.
 | **0.1.1** | Web-request tier | Questions, writing and research phrases become searches; Play Store recovery; unknown-request copy. |
 | **0.2** | Smarter matching and memory | Confidence-aware resolution, app icons, opt-in recent/frequent memory, Settings. |
 | **3.0** | Reliability and compatibility | Browser-handler resolution, Photos/Gallery routing, safer camera fallback, focus and lifecycle fixes, expanded regression coverage. |
+| **3.1** | Action Engine + Calculator | Typed action plans, registry/policy, bounded local calculator, percentages and GST, result card. |
+| **3.2** | Everyday Android actions | Timer/alarm/maps hand-offs, previewed note and reminder hand-offs with API guards, dedicated handlers, confirmation gate, `HANDED_OFF` status, scoped manifest queries. |
 
 The 3.0 baseline should remain stable while the action platform is built incrementally. Existing app launching, search routing, ambiguity handling, optional local memory, Settings, and the verified unlock/Home experience are regression requirements for every milestone.
 
@@ -103,16 +105,34 @@ Support common arithmetic and natural-language calculations locally:
 
 ### 3.2 — Everyday Android actions
 
+**Status: Implemented in 3.2 (`versionCode 7`).** All five capabilities ship as independent
+handlers behind the Action Engine with JVM and instrumentation coverage. All 35 instrumentation
+tests pass on a Nothing Phone 2 (Android 16 / API 36). API 29/30/31/33/34 runtime verification
+remains pending where no emulator was available; API guards are covered by JVM tests at API
+29/30/31/33/34/36.
+
 Add a small set of useful actions that hand off through documented Android intents or supported app links.
 
-Initial candidates:
+Delivered capabilities:
 
-- **Timers and alarms:** prepare an Android Clock action with the requested duration or time; handle unavailable handlers gracefully.
-- **Navigation:** resolve a destination and open a map/navigation handler; show a chooser if multiple destinations are equally valid and no preference exists.
-- **Notes:** hand off to an installed notes application using supported intents or links. Do not claim a note was saved unless the receiving app confirms it.
-- **Reminders:** investigate supported system/app hand-offs. Do not imply a reminder was created when the platform only opened an app.
+- **Timers and alarms:** `AlarmClock.ACTION_SET_TIMER` (1–86,400 seconds, optional message) and
+  `AlarmClock.ACTION_SET_ALARM` (validated hour/minute, optional message) hand off to the clock app
+  without `EXTRA_SKIP_UI`. No-handler, security-denial, and failure outcomes are explained safely.
+- **Navigation:** `Intent.ACTION_VIEW` with `geo:0,0?q=<encoded destination>` built via `Uri.Builder`
+  helpers; no coordinates or geocoding; multiple handlers get the system chooser and Google Maps is
+  never forced. Wording is `Opening <destination> in Maps.`
+- **Notes:** preview + explicit confirmation, then `Intent.ACTION_SEND` (`text/plain`) with
+  `EXTRA_SUBJECT`/`EXTRA_TEXT` through the system share chooser on all supported API levels. The
+  path was verified to prefill Google Keep; no package is forced and the launcher never claims the
+  note was transferred or saved.
+- **Reminders:** preview + explicit confirmation, then `Intent.ACTION_CREATE_REMINDER` with
+  `EXTRA_TITLE`, optional `EXTRA_TEXT`/`EXTRA_TIME` on API 30+. Relative times, 24-hour times,
+  month-name dates, DD/MM dates, and explicit years are resolved and shown in preview; invalid or
+  ambiguous wording is rejected, expired previews are revalidated and never dispatched, and no
+  background scheduler is used.
 
-For each capability, define supported phrases, required parameters, execution contract, confirmation policy, fallback, and tests before implementation. Keep the set intentionally small.
+The normal install-time permission `com.android.alarm.permission.SET_ALARM` and scoped `<queries>`
+entries for the new intents were added; there is still no `INTERNET` or `QUERY_ALL_PACKAGES`.
 
 ### 3.3 — Compound intentions and workflows
 
@@ -231,4 +251,4 @@ A roadmap proposal should include:
 - Offline behavior and a deterministic fallback.
 - Unit and device tests that demonstrate completion.
 
-Keep the roadmap limited to a small number of high-impact milestones. The next implementation task is **3.1: Action Engine foundation and Calculator**.
+Keep the roadmap limited to a small number of high-impact milestones. The next implementation task is **3.3: Compound intentions and workflows**.

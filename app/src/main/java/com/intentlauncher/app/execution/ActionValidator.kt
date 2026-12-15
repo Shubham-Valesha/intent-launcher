@@ -17,6 +17,13 @@ object ActionUrls {
 
     fun googleSearch(query: String): String = "$GOOGLE_SEARCH?q=${encode(query)}"
 
+    /** Documented maps search URI; Intent Launcher never fabricates coordinates. */
+    fun geoMap(destination: String): String = "geo:0,0?q=${encode(destination)}"
+
+    /** Used only after the user explicitly asks for Google Maps. */
+    fun googleNavigation(destination: String): String =
+        "google.navigation:q=${encode(destination)}"
+
     fun playStoreApp(query: String): String = "$PLAY_STORE_MARKET?q=${encode(query)}&c=apps"
 
     fun playStoreWeb(query: String): String = "$PLAY_STORE_SEARCH?q=${encode(query)}&c=apps"
@@ -46,6 +53,32 @@ class ActionValidator {
             }
 
         is LauncherIntent.Calculate -> Result.Valid(intent)
+
+        is LauncherIntent.SetTimer -> Result.Valid(intent)
+
+        is LauncherIntent.SetAlarm -> Result.Valid(intent)
+
+        is LauncherIntent.OpenNavigation -> when {
+            intent.destination.isBlank() ->
+                Result.Invalid("Tell me where to navigate.")
+            !intent.destination.any { it.isLetterOrDigit() } ->
+                Result.Invalid("That destination isn't valid. Tell me a place to look up.")
+            else -> Result.Valid(intent)
+        }
+
+        is LauncherIntent.CreateNote ->
+            if (intent.title.isNullOrBlank() && intent.body.isNullOrBlank()) {
+                Result.Invalid("Tell me what to write in the note.")
+            } else {
+                Result.Valid(intent)
+            }
+
+        is LauncherIntent.CreateReminder ->
+            if (intent.title.isBlank()) {
+                Result.Invalid("Tell me what to remind you about.")
+            } else {
+                Result.Valid(intent)
+            }
 
         LauncherIntent.Unknown -> Result.Invalid(null)
     }
