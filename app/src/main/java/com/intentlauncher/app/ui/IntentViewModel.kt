@@ -237,7 +237,11 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         query = "",
                         nearbyApps = emptyList(),
-                        feedback = Feedback(result.message, FeedbackTone.SUCCESS),
+                        feedback = Feedback(
+                            message = result.message,
+                            tone = FeedbackTone.SUCCESS,
+                            calculation = result.calculation,
+                        ),
                     )
                 }
                 // Only successful destinations, and only while memory is enabled.
@@ -272,6 +276,10 @@ class IntentViewModel(application: Application) : AndroidViewModel(application) 
 
             is ExecutionResult.NeedsConfirmation -> _state.update {
                 it.copy(feedback = Feedback(result.message, FeedbackTone.INFO))
+            }
+
+            is ExecutionResult.NotSupported -> _state.update {
+                it.copy(feedback = Feedback(result.message, FeedbackTone.ERROR))
             }
 
             is ExecutionResult.Failed -> _state.update {

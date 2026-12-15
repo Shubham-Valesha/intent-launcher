@@ -1,5 +1,6 @@
 package com.intentlauncher.app.memory
 
+import com.intentlauncher.app.calculator.CalculationResult
 import com.intentlauncher.app.execution.ActionDestination
 import com.intentlauncher.app.execution.ActionKind
 import com.intentlauncher.app.execution.ExecutionResult
@@ -185,6 +186,30 @@ class LauncherMemoryTest {
         )
 
         assertEquals(1, memory.current.records.size)
+    }
+
+    @Test
+    fun `calculator results and unsupported actions are never remembered`() = runBlocking {
+        val memory = FakeLauncherMemory(MemoryState(enabled = true))
+
+        memory.recordIfSuccessful(
+            ExecutionResult.Success(
+                message = "Calculated 18% of 5000 = 900",
+                destination = null,
+                calculation = CalculationResult(
+                    expression = "18% of 5,000",
+                    headline = "900",
+                    copyText = "900",
+                ),
+            ),
+            timestamp = 1,
+        )
+        memory.recordIfSuccessful(
+            ExecutionResult.NotSupported("Unsupported function."),
+            timestamp = 2,
+        )
+
+        assertTrue(memory.current.records.isEmpty())
     }
 
     @Test

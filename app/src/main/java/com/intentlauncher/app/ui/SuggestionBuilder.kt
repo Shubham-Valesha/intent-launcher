@@ -55,6 +55,7 @@ object SuggestionBuilder {
                     catalog.resolve(parsed.appQuery).resolvedAppOrNull() != null
 
             is LauncherIntent.WebSearch -> true
+            is LauncherIntent.Calculate -> true
             LauncherIntent.Unknown -> false
         }
     }

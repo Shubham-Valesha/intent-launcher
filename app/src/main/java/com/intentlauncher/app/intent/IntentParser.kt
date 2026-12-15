@@ -1,5 +1,6 @@
 package com.intentlauncher.app.intent
 
+import com.intentlauncher.app.calculator.CalculatorInterpreter
 import java.util.Locale
 
 /**
@@ -10,7 +11,9 @@ import java.util.Locale
  * turns text into a typed intention — it never touches Android APIs, the UI or
  * installed applications. Resolution happens later in [com.intentlauncher.app.apps.AppRepository].
  */
-class IntentParser {
+class IntentParser(
+    private val calculatorInterpreter: CalculatorInterpreter = CalculatorInterpreter(),
+) {
 
     /**
      * @param knownAppPhrases normalized installed app labels and known app
@@ -64,6 +67,14 @@ class IntentParser {
         consumeVerb(lower, SEARCH_VERBS)?.let { verb ->
             val query = cleanSearchQuery(text.substring(verb.length))
             return if (query.isBlank()) LauncherIntent.Unknown else LauncherIntent.WebSearch(query)
+        }
+
+        // Calculator phrases are handled by their own interpreter. This runs
+        // after open/search verbs and known app names, so "open calculator",
+        // "search for 2+2", and "best calculator app" keep their original
+        // application/search behavior.
+        calculatorInterpreter.interpret(text)?.let { request ->
+            return LauncherIntent.Calculate(request)
         }
 
         // A clear request that no installed app can perform ("write a poem about

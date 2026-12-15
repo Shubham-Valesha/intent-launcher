@@ -1,14 +1,23 @@
 package com.intentlauncher.app.execution
 
+import com.intentlauncher.app.action.ActionPlan
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
-import com.intentlauncher.app.intent.LauncherIntent
+import com.intentlauncher.app.calculator.CalculationResult
 
 /** What kind of thing a successful intention ended up pointing at. */
 enum class ActionKind {
     APP,
     WEB_SEARCH,
     CAMERA,
+}
+
+/** Stable destination ids/labels shared by handlers and result mapping. */
+object ActionDestinations {
+    const val WEB_SEARCH_ID = "google_search"
+    const val WEB_SEARCH_LABEL = "Google Search"
+    const val CAMERA_ID = "system_camera"
+    const val CAMERA_LABEL = "Camera"
 }
 
 /**
@@ -27,6 +36,7 @@ enum class ExecutionStatus {
     NEEDS_USER_SELECTION,
     NOT_FOUND,
     NEEDS_CONFIRMATION,
+    NOT_SUPPORTED,
     FAILED,
 }
 
@@ -41,6 +51,8 @@ sealed interface ExecutionResult {
         val message: String,
         /** Null when the action should not become a remembered shortcut. */
         val destination: ActionDestination? = null,
+        /** Present for built-in calculations so the UI can show the result card. */
+        val calculation: CalculationResult? = null,
     ) : ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.SUCCESS
     }
@@ -61,14 +73,19 @@ sealed interface ExecutionResult {
     }
 
     /**
-     * Reserved for future destructive or paid actions. v0.2 never emits it, but
-     * the contract exists so new action types need no result refactor.
+     * Emitted by the action registry before a handler runs when its execution
+     * policy requires explicit confirmation.
      */
     data class NeedsConfirmation(
         val message: String,
-        val intent: LauncherIntent,
+        val plan: ActionPlan,
     ) : ExecutionResult {
         override val status: ExecutionStatus get() = ExecutionStatus.NEEDS_CONFIRMATION
+    }
+
+    /** A recognized action/operator that this version does not implement. */
+    data class NotSupported(val message: String) : ExecutionResult {
+        override val status: ExecutionStatus get() = ExecutionStatus.NOT_SUPPORTED
     }
 
     data class Failed(val message: String) : ExecutionResult {

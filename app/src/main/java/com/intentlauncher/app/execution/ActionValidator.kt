@@ -45,6 +45,8 @@ class ActionValidator {
                 Result.Valid(intent)
             }
 
+        is LauncherIntent.Calculate -> Result.Valid(intent)
+
         LauncherIntent.Unknown -> Result.Invalid(null)
     }
 }

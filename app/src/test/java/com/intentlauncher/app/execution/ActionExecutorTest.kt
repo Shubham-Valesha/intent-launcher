@@ -274,7 +274,7 @@ class ActionExecutorTest {
     }
 
     @Test
-    fun `all five execution statuses exist`() {
+    fun `all execution statuses exist`() {
         val names = ExecutionStatus.values().map { it.name }.toSet()
         assertTrue(
             names.containsAll(
@@ -283,9 +283,97 @@ class ActionExecutorTest {
                     "NEEDS_USER_SELECTION",
                     "NOT_FOUND",
                     "NEEDS_CONFIRMATION",
+                    "NOT_SUPPORTED",
                     "FAILED",
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun `calculator executes locally without platform side effects`() {
+        val parser = IntentParser()
+        val (executor, launcher) = executor(emptyList())
+
+        val gstIntent = parser.parse("Calculate 18% GST on 5000")
+        assertTrue(gstIntent is LauncherIntent.Calculate)
+        val gst = executor.execute(gstIntent)
+        assertTrue(gst is ExecutionResult.Success)
+        val gstSuccess = gst as ExecutionResult.Success
+        assertNull(gstSuccess.destination)
+        val gstResult = gstSuccess.calculation
+        assertTrue(gstResult != null)
+        assertEquals(
+            listOf("Tax (18%)", "Total (incl. GST)"),
+            gstResult!!.lines.map { it.label },
+        )
+        assertEquals(
+            "Tax (18%): 900\nTotal (incl. GST): 5900",
+            gstResult.copyText,
+        )
+        assertTrue(gstResult.note.orEmpty().contains("GST exclusive"))
+
+        val percent = executor.execute(parser.parse("What is 18% of 5000?"))
+        assertTrue(percent is ExecutionResult.Success)
+        assertEquals("900", (percent as ExecutionResult.Success).calculation?.copyText)
+
+        val increase = executor.execute(parser.parse("Add 18% to 5000"))
+        assertTrue(increase is ExecutionResult.Success)
+        assertEquals("5900", (increase as ExecutionResult.Success).calculation?.copyText)
+
+        assertTrue(launcher.launched.isEmpty())
+        assertTrue(launcher.urls.isEmpty())
+        assertTrue(launcher.storeQueries.isEmpty())
+        assertEquals(0, launcher.cameraAttempts)
+    }
+
+    @Test
+    fun `calculator failures return safe typed outcomes`() {
+        val parser = IntentParser()
+        val (executor, launcher) = executor(emptyList())
+
+        val divideByZero = executor.execute(parser.parse("Calculate 1 / 0"))
+        assertTrue(divideByZero is ExecutionResult.Failed)
+        assertEquals(ExecutionStatus.FAILED, divideByZero.status)
+        assertEquals("Cannot divide by zero.", (divideByZero as ExecutionResult.Failed).message)
+
+        val unsupported = executor.execute(parser.parse("sqrt(16)"))
+        assertTrue(unsupported is ExecutionResult.NotSupported)
+        assertEquals(ExecutionStatus.NOT_SUPPORTED, unsupported.status)
+        assertTrue((unsupported as ExecutionResult.NotSupported).message.contains("sqrt"))
+
+        val malformed = executor.execute(parser.parse("Calculate (2 + 3"))
+        assertTrue(malformed is ExecutionResult.Failed)
+        assertTrue((malformed as ExecutionResult.Failed).message.contains("parentheses"))
+
+        val ambiguousGst = executor.execute(parser.parse("Calculate 18% GST 5000"))
+        assertTrue(ambiguousGst is ExecutionResult.Failed)
+        assertTrue((ambiguousGst as ExecutionResult.Failed).message.contains("before or after GST"))
+
+        val negativeGst = executor.execute(parser.parse("Calculate 18% GST on -5000"))
+        assertTrue(negativeGst is ExecutionResult.Failed)
+        assertTrue((negativeGst as ExecutionResult.Failed).message.contains("negative"))
+
+        assertTrue(launcher.launched.isEmpty())
+        assertTrue(launcher.urls.isEmpty())
+    }
+
+    @Test
+    fun `best calculator app remains a web search`() {
+        val parser = IntentParser()
+        val intent = parser.parse("best calculator app")
+        assertTrue(intent is LauncherIntent.WebSearch)
+        assertEquals("best calculator app", (intent as LauncherIntent.WebSearch).query)
+
+        val (executor, launcher) = executor(emptyList())
+        val result = executor.execute(intent)
+        assertTrue(result is ExecutionResult.Success)
+        val success = result as ExecutionResult.Success
+        assertNull(success.calculation)
+        assertEquals(ActionKind.WEB_SEARCH, success.destination?.kind)
+        assertEquals(
+            "https://www.google.com/search?q=best%20calculator%20app",
+            launcher.urls.single(),
         )
     }
 }

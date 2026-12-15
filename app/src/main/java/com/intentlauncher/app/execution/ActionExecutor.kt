@@ -1,15 +1,20 @@
 package com.intentlauncher.app.execution
 
+import com.intentlauncher.app.action.ActionId
+import com.intentlauncher.app.action.ActionPlanResult
+import com.intentlauncher.app.action.ActionPlanner
+import com.intentlauncher.app.action.ActionRegistry
+import com.intentlauncher.app.action.CalculatorHandler
+import com.intentlauncher.app.action.OpenApplicationHandler
+import com.intentlauncher.app.action.PlanRejectionKind
+import com.intentlauncher.app.action.WebSearchHandler
 import com.intentlauncher.app.apps.AppCatalog
-import com.intentlauncher.app.apps.AppResolution
 import com.intentlauncher.app.apps.InstalledApp
-import com.intentlauncher.app.intent.IntentParser
 import com.intentlauncher.app.intent.LauncherIntent
-import com.intentlauncher.app.intent.TextNormalizer
 
 /**
- * Platform side effects, isolated behind an interface so [ActionExecutor] stays
- * pure Kotlin and can be tested without a device.
+ * Platform side effects, isolated behind an interface so the action engine
+ * stays pure Kotlin and can be tested without a device.
  */
 interface ActionLauncher {
     fun launchApp(app: InstalledApp): Boolean
@@ -19,57 +24,51 @@ interface ActionLauncher {
 }
 
 /**
- * Turns a validated [LauncherIntent] into an action and a typed result.
+ * Entry point for interpreting intents into validated action plans and running
+ * them through the [ActionRegistry].
  *
- * Responsibilities kept separate from parsing (IntentParser), resolution
- * (AppResolver) and validation (ActionValidator).
+ * Parsing, planning/validation, app resolution, and execution each live in
+ * separate components; this class only coordinates those boundaries.
  */
 class ActionExecutor(
-    private val catalog: AppCatalog,
+    catalog: AppCatalog,
     private val launcher: ActionLauncher,
-    private val validator: ActionValidator = ActionValidator(),
+    private val planner: ActionPlanner = ActionPlanner(),
 ) {
 
-    fun execute(intent: LauncherIntent): ExecutionResult =
-        when (val validation = validator.validate(intent)) {
-            is ActionValidator.Result.Invalid ->
-                if (validation.reason == null) {
-                    ExecutionResult.UnknownIntention
-                } else {
-                    ExecutionResult.Failed(validation.reason)
-                }
+    private val openApplicationHandler = OpenApplicationHandler(catalog, launcher)
+    private val registry = ActionRegistry(
+        listOf(
+            openApplicationHandler,
+            WebSearchHandler(launcher),
+            CalculatorHandler(),
+        ),
+    )
 
-            is ActionValidator.Result.Valid -> when (val validated = validation.intent) {
-                is LauncherIntent.OpenApplication -> openApplication(validated.appQuery)
-                is LauncherIntent.WebSearch -> searchWeb(validated.query)
-                LauncherIntent.Unknown -> ExecutionResult.UnknownIntention
+    fun execute(intent: LauncherIntent): ExecutionResult =
+        when (val planned = planner.plan(intent)) {
+            is ActionPlanResult.Planned -> registry.execute(planned.plan)
+
+            is ActionPlanResult.Rejected -> when (planned.kind) {
+                PlanRejectionKind.UNKNOWN -> ExecutionResult.UnknownIntention
+                PlanRejectionKind.INVALID -> ExecutionResult.Failed(
+                    planned.message ?: "That request couldn't be completed.",
+                )
+
+                PlanRejectionKind.NOT_SUPPORTED -> ExecutionResult.NotSupported(
+                    planned.message ?: "That action isn't supported yet.",
+                )
             }
         }
 
     /** Used by suggestion/shortcut taps that already picked a concrete app. */
     fun launchInstalledApp(app: InstalledApp): ExecutionResult =
-        if (launcher.launchApp(app)) {
-            ExecutionResult.Success(
-                message = "Opening ${app.label}",
-                destination = ActionDestination(ActionKind.APP, app.packageName, app.label),
-            )
-        } else {
-            ExecutionResult.Failed("Couldn't open ${app.label}. The app may be disabled.")
-        }
+        openApplicationHandler.launch(app)
 
     fun searchWeb(query: String): ExecutionResult {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return ExecutionResult.UnknownIntention
-
-        val url = ActionUrls.googleSearch(trimmed)
-        return if (launcher.openUrl(url)) {
-            ExecutionResult.Success(
-                message = "Searching Google for \"$trimmed\"",
-                destination = ActionDestination(ActionKind.WEB_SEARCH, WEB_SEARCH_ID, WEB_SEARCH_LABEL),
-            )
-        } else {
-            ExecutionResult.Failed("No browser is available to search for \"$trimmed\".")
-        }
+        return execute(LauncherIntent.WebSearch(trimmed))
     }
 
     /**
@@ -87,54 +86,17 @@ class ActionExecutor(
         }
     }
 
-    private fun openApplication(query: String): ExecutionResult {
-        val trimmed = query.trim()
-
-        return when (val resolution = catalog.resolve(trimmed)) {
-            is AppResolution.ExactMatch -> launchInstalledApp(resolution.app)
-            is AppResolution.SingleMatch -> launchInstalledApp(resolution.app)
-            is AppResolution.Ambiguous ->
-                ExecutionResult.NeedsUserSelection(trimmed, resolution.candidates)
-
-            is AppResolution.NotFound -> {
-                // Camera is often launchable through the system intent even when it
-                // isn't exposed as a normal launcher activity.
-                if (isCameraQuery(trimmed) && launcher.openCamera()) {
-                    ExecutionResult.Success(
-                        message = "Opening camera",
-                        destination = ActionDestination(ActionKind.CAMERA, CAMERA_ID, CAMERA_LABEL),
-                    )
-                } else {
-                    ExecutionResult.NotFound(
-                        query = trimmed,
-                        nearbyApps = resolution.nearby,
-                        offerPlayStore = !isCameraQuery(trimmed),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun isCameraQuery(query: String): Boolean =
-        TextNormalizer.normalize(query) in CAMERA_QUERIES
-
     companion object {
-        const val WEB_SEARCH_ID = "google_search"
-        const val WEB_SEARCH_LABEL = "Google Search"
-        const val CAMERA_ID = "system_camera"
-        const val CAMERA_LABEL = "Camera"
+        const val WEB_SEARCH_ID = ActionDestinations.WEB_SEARCH_ID
+        const val WEB_SEARCH_LABEL = ActionDestinations.WEB_SEARCH_LABEL
+        const val CAMERA_ID = ActionDestinations.CAMERA_ID
+        const val CAMERA_LABEL = ActionDestinations.CAMERA_LABEL
 
-        private val CAMERA_QUERIES = setOf(
-            "camera",
-            "camera app",
-            "photo",
-            "picture",
-            "pictures",
-            "selfie",
-            "photograph",
-            "photographs",
-            "dslr",
-            TextNormalizer.normalize(IntentParser.CAMERA_TARGET),
+        /** Kept for callers that inspect supported actions without executing. */
+        fun defaultActionIds(): Set<ActionId> = setOf(
+            ActionId.OPEN_APPLICATION,
+            ActionId.WEB_SEARCH,
+            ActionId.CALCULATE,
         )
     }
 }

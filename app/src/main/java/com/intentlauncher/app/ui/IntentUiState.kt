@@ -2,6 +2,7 @@ package com.intentlauncher.app.ui
 
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.calculator.CalculationResult
 import com.intentlauncher.app.memory.ActionRecord
 
 /** A compact chip under the input field. */
@@ -26,6 +27,8 @@ data class Feedback(
     val searchQuery: String = "",
     /** Non-empty when the request matched several apps and the user must choose. */
     val candidates: List<AppCandidate> = emptyList(),
+    /** Present when a built-in calculation succeeded; renders the result card. */
+    val calculation: CalculationResult? = null,
 )
 
 data class IntentUiState(

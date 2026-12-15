@@ -1,18 +1,26 @@
 package com.intentlauncher.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.apps.MatchKind
+import com.intentlauncher.app.calculator.CalculationLine
+import com.intentlauncher.app.calculator.CalculationResult
 import com.intentlauncher.app.execution.ActionDestination
 import com.intentlauncher.app.execution.ActionKind
 import com.intentlauncher.app.memory.ActionRecord
@@ -298,5 +306,85 @@ class IntentScreenTest {
         compose.runOnIdle {
             assertEquals("Search news", liveState.value.query)
         }
+    }
+
+    private fun gstResult() = CalculationResult(
+        expression = "18% GST on 5,000",
+        headline = "5,900",
+        lines = listOf(
+            CalculationLine("Tax (18%)", "900"),
+            CalculationLine("Total (incl. GST)", "5,900"),
+        ),
+        note = "Assuming 5,000 is before tax (GST exclusive).",
+        copyText = "Tax (18%): 900\nTotal (incl. GST): 5900",
+    )
+
+    @Test
+    fun calculationResultCardShowsValueBreakdownAndAssumption() {
+        render(
+            IntentUiState(
+                feedback = Feedback(
+                    message = "Calculated 18% GST on 5000",
+                    tone = FeedbackTone.SUCCESS,
+                    calculation = gstResult(),
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("18% GST on 5,000").assertIsDisplayed()
+        compose.onAllNodesWithText("5,900").assertCountEquals(2)
+        compose.onNodeWithText("Tax (18%)").assertIsDisplayed()
+        compose.onNodeWithText("900").assertIsDisplayed()
+        compose.onNodeWithText("Total (incl. GST)").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Assuming 5,000 is before tax (GST exclusive).",
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Copy result").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun copyResultCopiesTextAndConfirms() {
+        val calculation = gstResult()
+        render(
+            IntentUiState(
+                feedback = Feedback(
+                    message = "Calculated 18% GST on 5000",
+                    tone = FeedbackTone.SUCCESS,
+                    calculation = calculation,
+                ),
+            ),
+        )
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val clipboard = instrumentation.targetContext
+            .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        instrumentation.runOnMainSync {
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "sentinel"))
+        }
+
+        compose.onNodeWithText("Copy result").performScrollTo().performClick()
+        compose.onNodeWithText("Copied").performScrollTo().assertIsDisplayed()
+
+        var copiedText: String? = null
+        instrumentation.runOnMainSync {
+            copiedText = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+        }
+        assertEquals(calculation.copyText, copiedText)
+    }
+
+    @Test
+    fun calculationFailureUsesErrorPanelWithoutCopyAction() {
+        render(
+            IntentUiState(
+                query = "Calculate 1 / 0",
+                feedback = Feedback(
+                    message = "Cannot divide by zero.",
+                    tone = FeedbackTone.ERROR,
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("Cannot divide by zero.").assertIsDisplayed()
+        compose.onNodeWithText("Copy result").assertDoesNotExist()
     }
 }

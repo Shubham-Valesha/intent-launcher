@@ -1,5 +1,8 @@
 package com.intentlauncher.app.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,12 +28,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
+import com.intentlauncher.app.calculator.CalculationResult
 import com.intentlauncher.app.ui.Feedback
 import com.intentlauncher.app.ui.FeedbackTone
 
@@ -58,29 +69,34 @@ fun FeedbackPanel(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = tint.copy(alpha = 0.07f),
-            border = BorderStroke(1.dp, tint.copy(alpha = 0.28f)),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.Top,
+        val calculation = feedback.calculation
+        if (calculation != null) {
+            CalculationResultCard(calculation = calculation)
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = tint.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, tint.copy(alpha = 0.28f)),
             ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 7.dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(tint)
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = feedback.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 7.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(tint)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = feedback.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                    )
+                }
             }
         }
 
@@ -146,6 +162,95 @@ fun FeedbackPanel(
                         leadingIcon = { AppIcon(app.packageName, app.label, size = 18.dp) },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Compact, copyable result surface for built-in actions such as the calculator. */
+@Composable
+private fun CalculationResultCard(
+    calculation: CalculationResult,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var copied by remember(calculation) { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = primary.copy(alpha = 0.07f),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.34f)),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Text(
+                text = calculation.expression,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = calculation.headline,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            if (calculation.lines.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    calculation.lines.forEach { line ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = line.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = line.value,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            calculation.note?.let { note ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                        as? ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText("Intent Launcher result", calculation.copyText),
+                    )
+                    copied = true
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = if (copied) "Copied" else "Copy result",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = primary,
+                )
             }
         }
     }

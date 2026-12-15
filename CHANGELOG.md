@@ -11,6 +11,48 @@ All notable changes to this project are documented here. The format follows
 - Compound command support with disambiguation
 - Localisation beyond English
 
+## [3.1] - 2026-12-15
+
+Action Engine foundation and the first built-in action: a local, bounded calculator. The launcher
+remains deterministic, offline, and free of runtime permissions.
+
+### Added
+
+- **Action Engine foundation.** Typed `ActionPlan` (action id, validated parameters, confidence,
+  resolution state, execution policy), an `ActionPlanner` that rejects unknown, invalid, and
+  unsupported requests before execution, and an `ActionRegistry` mapping action ids to independent
+  handlers. `ExecutionStatus` now includes `NOT_SUPPORTED` alongside `SUCCESS`,
+  `NEEDS_USER_SELECTION`, `NOT_FOUND`, `NEEDS_CONFIRMATION`, and `FAILED`.
+- **Pure destination resolution.** `ApplicationDestinationResolver` resolves exact/single app
+  matches, ambiguity candidates, and camera fallback before any launch side effect.
+- **Local calculator.** Safe arithmetic with `+`, `-`, `*`, `/`, parentheses, decimals, unary
+  negatives, Unicode operators, and locale-aware number entry/formatting. Uses `BigDecimal`
+  arithmetic with a small recursive-descent parser and AST evaluator - no `eval` or JavaScript.
+- **Percentages and GST.** Percentage-of (`What is 18% of 5000?` -> 900), percentage
+  increase/decrease (`Add 18% to 5000` -> 5,900), and GST calculations that show tax and total
+  separately, state the tax-exclusive or tax-inclusive interpretation, and reject an unspecified
+  basis instead of guessing.
+- **Bounded calculator safety.** Enforces a 200-character input limit, 32-level nesting depth,
+  and 10^18 numeric magnitude bound; division by zero, malformed expressions, unsupported functions,
+  ambiguous GST wording, and invalid values return typed recovery messages.
+- **In-launcher result card.** Compact result surface with expression, headline value, GST
+  breakdown, stated assumption note, and **Copy result** action with copied confirmation.
+- **Expanded automated coverage.** **182 JVM unit tests pass** (up from 124), including new
+  calculator, parser precedence, Action Engine, executor, and memory tests. Compose instrumentation
+  coverage grows from 11 to **20 tests** with calculator result UI, clipboard copy, keyboard
+  dismissal, Back/Home reset, and retry-after-error cases; the instrumentation suite compiles, but
+  was not rerun on a device for this release due to no connected device.
+
+### Changed
+
+- `IntentParser` routes calculator requests after open/camera/known-app/search handling and before
+  the web-request fallback. App launch and web search now run through the Action Engine while
+  preserving existing behavior and result APIs.
+- Calculator results are shown locally with a null destination, so they are never recorded in
+  optional launcher memory; raw calculator input/results are not stored.
+- Version is now 3.1 (versionCode 6).
+- No manifest, permission, package-visibility, or backup-storage changes were introduced.
+
 ## [3.0] - 2026-12-15
 
 Major reliability and device-compatibility release. Natural-language parsing, installed-app matching,

@@ -1,9 +1,12 @@
 package com.intentlauncher.app.intent
 
-/** The three intention categories supported by Intent Launcher 0.1. */
+import com.intentlauncher.app.calculator.CalculationRequest
+
+/** Intention categories supported by the deterministic interpreter. */
 enum class IntentType {
     OPEN_APPLICATION,
     WEB_SEARCH,
+    CALCULATE,
     UNKNOWN,
 }
 
@@ -22,6 +25,14 @@ sealed interface LauncherIntent {
     /** "Search for AI news" -> the extracted query ("AI news"). */
     data class WebSearch(val query: String) : LauncherIntent {
         override val type: IntentType get() = IntentType.WEB_SEARCH
+    }
+
+    /**
+     * "What is 18% of 5000?" -> typed calculation parameters extracted locally,
+     * not yet validated or evaluated.
+     */
+    data class Calculate(val request: CalculationRequest) : LauncherIntent {
+        override val type: IntentType get() = IntentType.CALCULATE
     }
 
     data object Unknown : LauncherIntent {
