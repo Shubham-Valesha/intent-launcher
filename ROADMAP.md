@@ -52,9 +52,9 @@ The 3.0 baseline should remain stable while the action platform is built increme
 ### 3.1 — Action Engine foundation + Calculator
 
 **Status: Implemented in 3.1 (`versionCode 6`).** The Action Engine, calculator, parser precedence,
-and JVM tests are in place and verified locally. The expanded Compose instrumentation suite compiles;
-device reruns on a physical device and API 29/31 emulators remain pending where no device/emulator
-was available.
+and JVM tests are in place and verified. All 20 Compose instrumentation tests pass on a Nothing
+Phone 2 (Android 16 / API 36). API 29/31 emulator reruns remain pending where no emulator was
+available.
 
 **Priority: Done**
 

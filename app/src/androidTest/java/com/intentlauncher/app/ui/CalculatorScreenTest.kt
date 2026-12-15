@@ -3,7 +3,7 @@ package com.intentlauncher.app.ui
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.intentlauncher.app.MainActivity
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -27,7 +29,22 @@ import org.junit.runner.RunWith
 class CalculatorScreenTest {
 
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = AndroidComposeTestRule(
+        activityRule = ActivityScenarioRule<MainActivity>(homeIntent()),
+        activityProvider = { rule ->
+            var activity: MainActivity? = null
+            rule.scenario.onActivity { activity = it }
+            checkNotNull(activity)
+        },
+    )
+
+    private fun homeIntent(): Intent =
+        Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .setClass(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                MainActivity::class.java,
+            )
 
     private fun field() = compose.onNode(hasSetTextAction())
 
@@ -115,9 +132,9 @@ class CalculatorScreenTest {
 
         compose.activityRule.scenario.onActivity { activity ->
             activity.startActivity(
-                Intent(activity, MainActivity::class.java)
-                    .setAction(Intent.ACTION_MAIN)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME)
+                    .setClass(activity, MainActivity::class.java),
             )
         }
         compose.waitUntil(timeoutMillis = 5_000) {

@@ -40,8 +40,8 @@ remains deterministic, offline, and free of runtime permissions.
 - **Expanded automated coverage.** **182 JVM unit tests pass** (up from 124), including new
   calculator, parser precedence, Action Engine, executor, and memory tests. Compose instrumentation
   coverage grows from 11 to **20 tests** with calculator result UI, clipboard copy, keyboard
-  dismissal, Back/Home reset, and retry-after-error cases; the instrumentation suite compiles, but
-  was not rerun on a device for this release due to no connected device.
+  dismissal, Back/Home reset, and retry-after-error cases; all 20 pass on a Nothing Phone 2
+  (Android 16 / API 36). API 29 and API 31 emulator runs were not repeated for this release.
 
 ### Changed
 

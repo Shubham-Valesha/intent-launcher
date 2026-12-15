@@ -79,7 +79,7 @@ offline, and permission-free.
 | **Percentages & GST** | `What is 18% of 5000?` returns **900**; `Add 18% to 5000` returns **5,900**. GST calculations show tax and total separately, state whether the amount is before or after tax, and ask when the basis is unspecified instead of guessing. |
 | **Result card** | A compact in-launcher result card shows the expression, value, GST breakdown, and assumption note, with **Copy result** feedback. Calculator failures return friendly typed recovery messages, never crashes. |
 | **Calculator safety** | A bounded recursive-descent parser and AST evaluator use `BigDecimal` arithmetic, never `eval`/JavaScript, and enforce input length (200), nesting depth (32), and numeric magnitude (10^18) bounds. No network, runtime permissions, or calculator history storage. |
-| **Expanded coverage** | **182 JVM unit tests pass** (up from 124), covering Action Engine planning/registry behavior, calculator parsing/precedence, numeric boundaries, percentages, GST interpretations, and parser precedence. Compose instrumentation coverage grows from 11 to **20 tests** with the calculator result card, clipboard copy, keyboard dismissal, Back/Home reset, and retry after error; the suite compiles, but device reruns were not available for this release (no connected device). |
+| **Expanded coverage** | **182 JVM unit tests pass** (up from 124), covering Action Engine planning/registry behavior, calculator parsing/precedence, numeric boundaries, percentages, GST interpretations, and parser precedence. Compose instrumentation coverage grows from 11 to **20 tests** with the calculator result card, clipboard copy, keyboard dismissal, Back/Home reset, and retry after error; all 20 pass on a Nothing Phone 2 (Android 16 / API 36). |
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete 3.1 release notes.
 
@@ -266,17 +266,20 @@ adb shell am start -n com.intentlauncher.app/.MainActivity
 | Check | Result | Coverage |
 | --- | --- | --- |
 | **JVM unit tests** | **182 passing** | Parsing, normalisation, politeness stripping, filler-only input, camera phrases, search extraction, web-request tier, app resolution tiers and ambiguity, Photos/Gallery routing, browser selection, Watched/search precedence, Action Engine planning/registry/policy, calculator parser precedence, arithmetic, decimal/percentage semantics, GST basis interpretations, safe failure and bounds, URL encoding, memory policy/codec privacy, and suggestion filtering. |
-| **Compose instrumentation** | **20 tests (compiled)** | 11 existing tests (main screen, ambiguity selection, history, memory-off, settings, clear-all confirmation, caret placement) plus 9 new tests for the calculator result card, GST breakdown/assumption, clipboard copy, keyboard dismissal, Back/Home reset, and error recovery. The calculator tests compile, but the suite was not rerun on a device for 3.1 because no device was connected. |
+| **Compose instrumentation** | **20 passing on device** | 14 screen/state tests (main screen, ambiguity selection, history, memory states, settings, clear-all confirmation, caret placement, calculation result card, clipboard copy, calculation failure) plus 6 end-to-end `CalculatorScreenTest` flows (percentage result, GST breakdown/assumption, keyboard dismissal, Back/Home reset, and error recovery). All 20 pass on a Nothing Phone 2 (Android 16 / API 36). |
 | **Android lint** | **Clean** | `lintDebug` reports zero errors and no code warnings; remaining notices are dependency-update warnings for AGP, Compose BOM, and DataStore retained for compatibility. |
 | **GitHub Actions** | **Passing** | Runs `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease` on every push and pull request. |
 
-**On-device verification:** 3.0 was verified on a Nothing Phone 2 (Android 16 / API 36) plus
-Android 10 (API 29) and Android 12 (API 31) emulators. For 3.1, `assembleDebug`,
-`assembleDebugAndroidTest`, and minified `assembleRelease` build successfully and 182 JVM unit tests
-pass locally; the expanded 20-test Compose instrumentation suite compiles, but a physical device or
-emulator was unavailable during the 3.1 verification run. Device reruns of `CalculatorScreenTest`
-and `IntentScreenTest` remain required before claiming on-device verification of the calculator UI
-or API 29/31 compatibility.
+**On-device verification:** 3.1 was verified on a Nothing Phone 2 (Android 16 / API 36). All 20
+Compose instrumentation tests passed via `connectedDebugAndroidTest`, covering both
+`IntentScreenTest` and `CalculatorScreenTest`, and the 3.1 debug build (`versionName 3.1`,
+`versionCode 6`) was installed and launched on the device. `assembleDebug`,
+`assembleDebugAndroidTest`, and minified `assembleRelease` build successfully; 182 JVM unit tests
+and `lintDebug` pass, and the manifest still has no `INTERNET` permission, no `QUERY_ALL_PACKAGES`,
+and no storage or package-visibility changes. 3.0 was previously verified on Android 10 (API 29)
+and Android 12 (API 31) emulators; those emulator runs were not repeated for 3.1 because no
+emulator was available, so API 29/31 compatibility remains covered by the 3.0 baseline rather than
+a 3.1 emulator rerun.
 
 ## Project structure
 
