@@ -32,6 +32,7 @@ data class Feedback(
     val calculation: CalculationResult? = null,
     /** Present when the action needs an explicit preview/confirmation step. */
     val confirmation: ConfirmationDetails? = null,
+    val messageRequest: com.intentlauncher.app.intent.LauncherIntent.ComposeMessage? = null,
 )
 
 /** User-facing preview shown before a note or reminder is handed off. */

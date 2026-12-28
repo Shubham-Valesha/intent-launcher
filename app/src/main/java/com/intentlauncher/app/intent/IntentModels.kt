@@ -11,6 +11,7 @@ enum class IntentType {
     SET_TIMER,
     SET_ALARM,
     OPEN_NAVIGATION,
+    COMPOSE_MESSAGE,
     CREATE_NOTE,
     CREATE_REMINDER,
     UNKNOWN,
@@ -47,6 +48,14 @@ sealed interface ReminderTime {
  */
 sealed interface LauncherIntent {
     val type: IntentType
+
+    data class ComposeMessage(
+        val recipient: String,
+        val app: Messenger? = null,
+        val body: String = "",
+    ) : LauncherIntent {
+        override val type get() = IntentType.COMPOSE_MESSAGE
+    }
 
     /** "Open WhatsApp" / "Launch YouTube" -> the raw target ("WhatsApp", "YouTube"). */
     data class OpenApplication(val appQuery: String) : LauncherIntent {

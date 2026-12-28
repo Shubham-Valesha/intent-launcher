@@ -68,6 +68,16 @@ class ActionPlanner(
                 ),
             )
 
+            is LauncherIntent.ComposeMessage -> ActionPlanResult.Planned(
+                ActionPlan(
+                    actionId = ActionId.COMPOSE_MESSAGE,
+                    parameters = ActionParameters.ComposeMessage(validated),
+                    confidence = ActionConfidence.HIGH,
+                    resolution = ResolutionState.UNRESOLVED,
+                    policy = ExecutionPolicy.REQUIRES_CONFIRMATION,
+                ),
+            )
+
             is LauncherIntent.Calculate -> when (val prepared = calculator.prepare(validated.request)) {
                 is CalculationPreparation.Ready -> ActionPlanResult.Planned(
                     ActionPlan(

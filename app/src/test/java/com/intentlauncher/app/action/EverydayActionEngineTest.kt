@@ -864,6 +864,7 @@ class EverydayActionEngineTest {
                 ActionId.OPEN_NAVIGATION,
                 ActionId.CREATE_NOTE,
                 ActionId.CREATE_REMINDER,
+                ActionId.COMPOSE_MESSAGE,
             ),
             ActionExecutor.defaultActionIds(),
         )

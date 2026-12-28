@@ -12,7 +12,8 @@
 The development build includes an optional voice assistant.
 
 - **Voice.** Microphone access is opt-in. Vosk processes wake audio in memory on unlocked Home. FunctionGemma offline mode uses local Vosk for commands as well. Outside offline mode, Android’s selected speech service handles commands and may send audio to its provider. This launcher does not record audio files.
-- **Network.** The app downloads a checksum-pinned English model from alphacephei.com on first use of wake detection or offline speech. With offline mode disabled and a key configured, voice transcripts and explicit Ask agent text go to OpenRouter and its provider. Provider retention policies apply. The launcher sends neither raw audio nor an installed-app list to OpenRouter.
+- **Messages.** Recognized messaging commands use local parsing before model planning. The Android contact picker can grant access to one phone row. Optional READ_CONTACTS enables name-filtered lookups on the device. No contact list, selected number or draft is stored in launcher history. After review, a package-specific WhatsApp link or Android SMS composer receives the number and draft. The destination app controls delivery. No SEND_SMS permission is used.
+- **Network.** The app downloads a checksum-pinned English model from alphacephei.com on first use of wake detection or offline speech. With offline mode disabled and a key configured, other voice transcripts and explicit Ask agent text go to OpenRouter and its provider. Provider retention policies apply. The launcher sends neither raw audio nor an installed-app list to OpenRouter.
 - **Credentials.** Android Keystore protects the AES-GCM key used to encrypt the OpenRouter credential in private preferences. Removing the saved credential disables future requests. Revoke compromised credentials at OpenRouter.
 - **Action boundary.** The model proposes one action. Local validation restricts direct settings writes to bounded brightness, media volume, auto-rotation and display timeout changes. Review is required before dispatch. Settings destinations come from a fixed table. Model text never selects arbitrary intent URIs or shell commands.
 - **Opt-in local memory only.** If the user enables memory, the app stores destination records
@@ -22,7 +23,7 @@ The development build includes an optional voice assistant.
 - **No background services.** No accessibility service, overlay, device-admin, or unlock
   interception.
 - **Scoped package visibility.** `<queries>` is limited to launcher activities, Home handlers,
-  HTTPS viewers, Play Store links, maps links (`geo` / `google.navigation`), timer/alarm hand-offs,
+  HTTPS viewers, SMS composers, Play Store links, maps links (`geo` / `google.navigation`), timer/alarm hand-offs,
   `ACTION_SEND` handlers for `text/plain` note sharing, `CREATE_REMINDER` hand-offs, and
   still-image camera intents. `QUERY_ALL_PACKAGES` is not used.
 - **Permissions.** SET_ALARM enables timer and alarm hand-offs. INTERNET supports the features above. RECORD_AUDIO is requested for wake detection or offline speech. MODIFY_AUDIO_SETTINGS supports media volume. WRITE_SETTINGS requires separate Android approval for display changes.

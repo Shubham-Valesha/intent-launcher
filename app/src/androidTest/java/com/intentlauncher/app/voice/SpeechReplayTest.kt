@@ -1,6 +1,9 @@
 package com.intentlauncher.app.voice
 
 import android.util.Log
+import com.intentlauncher.app.intent.LauncherIntent
+import com.intentlauncher.app.intent.MessageParser
+import com.intentlauncher.app.intent.Messenger
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.ByteBuffer
@@ -19,7 +22,8 @@ class SpeechReplayTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val expected = listOf("hey intent", "Open WiFi settings", "set brightness to 60%",
             "Open Bluetooth settings", "Open YouTube", "set media volume to 30%",
-            "show surat on the map", "Open WhatsApp", null, null)
+            "show surat on the map", "Open WhatsApp", null, null,
+            "message mom on whatsapp", "message mom on whatsapp saying i am on my way")
         Model(File(context.noBackupFilesDir, "vosk-model-small-en-us-0.15").path).use { model ->
             val wrong = mutableListOf<Int>()
             expected.forEachIndexed { index, target ->
@@ -29,7 +33,10 @@ class SpeechReplayTest {
                 val recognizer = if (index == 0) Recognizer(model, 16000f, """["hey intent", "[unk]"]""")
                     else Recognizer(model, 16000f)
                 val transcript = recognizer.use { decode(model, it, ShortArray(pcm.remaining()).also(pcm::get), index == 0) }
-                val ok = if (target == null) {
+                val ok = if (index >= 10) {
+                    val body = if (index == 10) "" else "i am on my way"
+                    MessageParser.parse(transcript) == LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP, body)
+                } else if (target == null) {
                     val proposal = LocalAgent.suggest(context, transcript) ?: LocalSuggestion.fallback(transcript)
                     transcript.isNotBlank() && proposal == null
                 } else transcript.equals(target, ignoreCase = true)

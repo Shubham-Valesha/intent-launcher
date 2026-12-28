@@ -3,6 +3,8 @@ package com.intentlauncher.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.intentlauncher.app.intent.MessageDraft
+import com.intentlauncher.app.action.ResolutionState
 import com.intentlauncher.app.action.ActionId
 import com.intentlauncher.app.action.ActionParameters
 import com.intentlauncher.app.action.ActionPlan
@@ -184,9 +186,21 @@ class IntentViewModel(
      * is deliberately left in the input field so the user can edit the time.
      */
     fun onConfirmAction() {
+        if (pendingPlan?.actionId == ActionId.COMPOSE_MESSAGE) return
         val plan = pendingPlan ?: return
         pendingPlan = null
         handle(actionExecutor.executeConfirmed(plan))
+    }
+
+    fun onConfirmMessage(draft: MessageDraft) {
+        val plan = pendingPlan ?: return
+        val params = plan.parameters as? ActionParameters.ComposeMessage ?: return
+        if (_state.value.feedback?.messageRequest != params.request) return
+        pendingPlan = null
+        handle(actionExecutor.executeConfirmed(plan.copy(
+            parameters = params.copy(draft = draft),
+            resolution = ResolutionState.RESOLVED,
+        )))
     }
 
     /** User backed out of a preview; nothing is sent or saved. */
@@ -354,6 +368,7 @@ class IntentViewModel(
                             } ?: result.message,
                             tone = FeedbackTone.INFO,
                             confirmation = confirmation,
+                            messageRequest = (result.plan.parameters as? ActionParameters.ComposeMessage)?.request,
                         ),
                     )
                 }

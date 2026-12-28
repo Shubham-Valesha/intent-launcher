@@ -116,9 +116,15 @@ fun IntentScreen(
     onSetDefaultClick: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onDismissRoleNotice: () -> Unit,
+    onConfirmMessage: (com.intentlauncher.app.intent.MessageDraft) -> Unit = {},
     onConfirmAction: () -> Unit = {},
     onCancelAction: () -> Unit = {},
 ) {
+    state.feedback?.messageRequest?.let { request ->
+        key(request, state.focusRequest) {
+            MessageDialog(request, onConfirmMessage, onCancelAction)
+        }
+    }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -406,7 +412,7 @@ private fun FeedbackSection(
     onCancelAction: () -> Unit,
 ) {
     AnimatedVisibility(
-        visible = state.feedback != null,
+        visible = state.feedback != null && state.feedback.messageRequest == null,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {

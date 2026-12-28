@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.intentlauncher.app.intent.MessageParser
 import com.intentlauncher.app.voice.AgentCommand
 import com.intentlauncher.app.voice.CommandProtocol
 import com.intentlauncher.app.voice.LocalAgent
@@ -255,6 +256,11 @@ internal fun VoiceControls(
     LaunchedEffect(request) {
         val original = request ?: return@LaunchedEffect
         try {
+            // Route messaging locally before any model can see or rewrite the recipient or body.
+            if (MessageParser.parse(original) != null) {
+                onSubmit()
+                return@LaunchedEffect
+            }
             source = ""
             preview = when {
                 offline -> {
@@ -272,6 +278,8 @@ internal fun VoiceControls(
                 connected -> withContext(Dispatchers.IO) { router.plan(original) }
                 else -> CommandProtocol.local(original)
             }
+            val generated = preview as? AgentCommand.Launcher
+            if (generated != null && MessageParser.parse(generated.query) != null) preview = null
             if (preview == null) notice = "No supported action found. Try a single command."
         } catch (e: CancellationException) {
             throw e
@@ -318,7 +326,7 @@ internal fun VoiceControls(
         TextButton(
             onClick = { keyboard?.hide(); notice = ""; request = state.query },
             enabled = request == null && !capturing && !localCapture,
-        ) { Text(if (connected) "Ask agent" else "Preview local command") }
+        ) { Text(if (MessageParser.parse(state.query) != null) "Review message" else if (connected) "Ask agent" else "Preview local command") }
     }
     if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall)
     preview?.let { command ->

@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml"><img alt="Android CI" src="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml/badge.svg?branch=main"></a>
   <img alt="Voice preview" src="https://img.shields.io/badge/main-voice%20preview-blue?style=for-the-badge">
-  <img alt="240 JVM tests passing" src="https://img.shields.io/badge/tests-240%20passing-brightgreen?style=for-the-badge">
+  <img alt="248 JVM tests passing" src="https://img.shields.io/badge/tests-248%20passing-brightgreen?style=for-the-badge">
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Kotlin 2.2" src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
   <img alt="Jetpack Compose Material 3" src="https://img.shields.io/badge/Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
@@ -23,6 +23,24 @@ Say **“Hey Intent”**, wait for **Listening**, then ask **“Set brightness t
 - The optional **Hey Intent** listener runs on an empty, unlocked launcher screen. Typing or leaving Home releases the microphone. You can try the app before setting it as your default Home.
 - Say **“Open Bluetooth settings”** or **“Set media volume to thirty percent.”** Volume, manual brightness, auto-rotation and screen timeout support direct changes after review. Display changes require Android’s **Modify system settings** access. For protected switches such as Wi-Fi, the launcher opens the relevant Android panel.
 - Type **“Calculate 18% GST on 5000 and copy the total.”** Review the tax and total, then tap **Copy total (5900)**. The calculation leaves the clipboard alone until you tap.
+
+## Message someone
+
+Try these by voice or type one and tap **Continue** or **Review message**.
+
+| Request | Next step |
+| --- | --- |
+| Message Mom on WhatsApp | Choose the right phone number, then review the chat. |
+| Message Mom on WhatsApp saying I am on my way | Edit the draft before opening WhatsApp. |
+| Open WhatsApp so I can message Rahul | Pick Rahul’s number and optionally write a draft. |
+| Message Sam | Choose WhatsApp, WhatsApp Business, or SMS. |
+| Message Alex via SMS: Meet at 6? | Review the number and body before opening the SMS composer. |
+
+**Pick one contact** opens Android’s phone-number picker without granting access to the address book. **Find matches** asks for Contacts access. Once granted, the launcher looks up the requested name locally and shows matching names and numbers. Identical numbers are grouped. It waits for your choice even with a single match. You can also enter an international number beginning with `+`.
+
+Check the recipient’s full number and draft, then tap **Open WhatsApp**, **Open WhatsApp Business** or **Open SMS**. The receiving app handles the final **Send** tap. An empty draft opens the conversation for you to type. The launcher never sends messages automatically. If the selected app is missing, the launcher reports the failure and keeps the original request. It never falls back to opening a WhatsApp link in the browser.
+
+Recognized messaging commands bypass FunctionGemma and OpenRouter. Android’s speech service may process speech online when offline mode is disabled. For private messages, type or use offline speech and review the transcript, especially names. Only one recipient and one app are supported per request.
 
 ## FunctionGemma experiment
 
@@ -52,7 +70,7 @@ adb -s "$SERIAL" shell am instrument -w -e class com.intentlauncher.app.voice.Lo
 adb -s "$SERIAL" shell logcat -d -s IntentBenchmark:I
 ```
 
-To check recognition without opening the microphone, use Python with `piper-tts` 1.9.2, FFmpeg, tar and a local English Piper voice with its matching JSON file. Run `python scripts/replay-offline-speech.py "$SERIAL" /path/to/voice.onnx`. The script generates ten artificial samples and removes them from the app cache after the test. Sample 6 tracks the pronunciation of Surat separately because place names can vary across voices. Add `--full` to run the full suite, which launches the UI and writes test values to the clipboard.
+To check recognition without opening the microphone, use Python with `piper-tts` 1.9.2, FFmpeg, tar and a local English Piper voice with its matching JSON file. Run `python scripts/replay-offline-speech.py "$SERIAL" /path/to/voice.onnx`. The script generates twelve artificial samples and removes them from the app cache after the test. Sample 6 tracks the pronunciation of Surat separately because place names can vary across voices. Add `--full` to run the full suite, which launches the UI and writes test values to the clipboard.
 
 ## Voice settings
 
@@ -190,10 +208,10 @@ The voice preview adds optional network features to local launcher actions.
 
 | Guarantee | How it works |
 | --- | --- |
-| **Network access** | The launcher downloads Vosk on first use of wake detection or offline speech. With offline mode off and a key saved, voice transcripts and Ask agent requests go to OpenRouter. Android speech services may also use a network connection. Web searches open in the browser. |
+| **Network access** | The launcher downloads Vosk on first use of wake detection or offline speech. With offline mode off and a key saved, voice transcripts and Ask agent requests go to OpenRouter, except for locally recognized messaging commands. Android speech services may also use a network connection. Web searches open in the browser. |
 | **No tracking** | No analytics SDK, no crash reporter, no accounts, no remote configuration, and no `allowBackup`. |
 | **No background access** | No accessibility service, overlay, device-admin, or background service. |
-| **Scoped package visibility** | `<queries>` is limited to launchable apps, Home handlers, HTTPS and Play Store viewers, `geo`/`google.navigation` map links, `SET_TIMER`/`SET_ALARM` hand-offs, `SEND` with `text/plain` note sharing, `CREATE_REMINDER` hand-offs, and camera intents. `QUERY_ALL_PACKAGES` is not used. |
+| **Scoped package visibility** | `<queries>` is limited to launchable apps, Home handlers, SMS composers, HTTPS and Play Store viewers, `geo`/`google.navigation` map links, `SET_TIMER`/`SET_ALARM` hand-offs, `SEND` with `text/plain` note sharing, `CREATE_REMINDER` hand-offs, and camera intents. `QUERY_ALL_PACKAGES` is not used. |
 | **Explicit local actions** | App launch, camera fallback, browser VIEW, local calculation, timer/alarm hand-offs, maps lookup, and previewed/confirmed note and reminder hand-offs are performed. The receiving app still confirms/saves; failures return as values, not crashes. |
 
 ### Memory (opt-in)
@@ -217,7 +235,8 @@ Read the full model in [SECURITY.md](SECURITY.md).
 ```mermaid
 flowchart LR
     W["Hey Intent or tap"] --> S["Vosk offline or Android speech"]
-    S --> M["Local model, local rules or opt-in OpenRouter"]
+    S -->|Messaging| B
+    S -->|Other commands| M["Local model, local rules or opt-in OpenRouter"]
     T["Typed preview"] --> M
     M --> X["Validate and review"]
     X -->|Confirm setting| Y["PhoneActions or Android settings"]
@@ -228,6 +247,8 @@ flowchart LR
     P -->|WEB_SEARCH| D["ActionRegistry + search handler<br/>encoded Google URL"]
     P -->|CALCULATE| K["ActionRegistry + calculator<br/>bounded local evaluator"]
     P -->|TIMER / ALARM / MAPS| Q["Platform handler + intent builder<br/>resolve, then hand off"]
+    P -->|COMPOSE_MESSAGE| Z["Select app and number, review draft"]
+    Z -->|Confirm| Q
     P -->|NOTE / REMINDER| V["Preview + explicit confirmation<br/>in FeedbackPanel"]
     V -->|Confirm| Q
     Q -->|Handed off| O["Honest feedback<br/>never remembered"]
@@ -301,7 +322,7 @@ git clone https://github.com/Shubham-Valesha/intent-launcher.git
 cd intent-launcher
 
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # 240 JVM tests, no device needed
+./gradlew testDebugUnitTest    # 248 JVM tests, no device needed
 ./gradlew lintDebug            # Android lint
 ```
 
@@ -341,11 +362,11 @@ The preview was tested on a Nothing Phone (2) running Android 16. The [Android w
 
 | Check | Result |
 | --- | --- |
-| JVM | 240 passed, including widget rollovers, command validation, speech normalization, negative requests and calculator confirmation |
-| Android instrumentation | 42 passed with both models and the optional replay fixtures installed, including native widget readings, calculator visibility, app navigation and confirmation gates |
+| JVM | 248 passed, including widget rollovers, command validation, speech normalization, negative requests and calculator confirmation |
+| Android instrumentation | 45 of 46 passed in the messaging build. All three draft UI tests and cancellation checks passed. The short spoken WhatsApp sample failed in the full suite, then passed in three separate replays. |
 | Offline text proposals | 7 of 8 supported requests matched through FunctionGemma. Local rules handled “Open WhatsApp”. The launcher declined both negative controls (“Tell me a joke” and “Do not open WiFi settings”). |
 | Model latency | Median 679 ms across those 10 prompts, including engine startup on CPU. Range 625–1,030 ms, excluding speech recognition. |
-| Synthetic English speech | 9 of 10 matched the expected outcome, including the wake phrase and percentages. The separately tracked place-name sample “Show Surat on the map” missed. Typed Surat worked. |
+| Synthetic English speech | 10 of 12 matched in the full run. “Message Mom on WhatsApp saying I am on my way” worked. The shorter command was inconsistent and the separately tracked Surat sample missed. Both requests worked when typed. |
 
 The offline checks use fixed prompts and synthetic English speech. They measure proposal quality before confirmation. They do not establish accuracy for live microphones, accents or arbitrary commands. These results exclude live OpenRouter requests.
 
@@ -357,7 +378,7 @@ app/src/main/java/com/intentlauncher/app/
   voice/                       Vosk, FunctionGemma, command validation, OpenRouter and settings actions
   ui/                          Compose screen, view model, icons, suggestions, settings, theme
   intent/                      IntentParser, EverydayActionParser, DurationParser, TimeOfDayParser, LauncherIntent
-  action/                      ActionPlan, ActionPlanner, ActionRegistry, handlers/ (5 everyday handlers)
+  action/                      ActionPlan, ActionPlanner, ActionRegistry, handlers/ (including message composition)
   calculator/                  Bounded parser, interpreter, BigDecimal engine, formatting
   apps/                        AppResolver, AppRepository, AppAliases, InstalledApp
   execution/                   ActionValidator, ActionExecutor, ExecutionResult, PlatformActions, AndroidPlatformDispatcher, ActionLauncher
@@ -378,7 +399,7 @@ docs/                          Banner, demo GIF, and real device screenshots
 - [x] **3.1** — Action Engine foundation, safe local calculator, percentages and GST, result card
 - [x] **3.2** — Timer/alarm/maps hand-offs, previewed notes and reminders, API guards, confirmation gate
 - [x] **Preview on main** — glass widgets, voice controls, optional on-device or cloud planning and reviewed settings
-- [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
+- [x] Compound messaging requests with explicit app, recipient and draft review
 - [ ] Localisation beyond English
 - [ ] Optional light theme / dynamic color
 

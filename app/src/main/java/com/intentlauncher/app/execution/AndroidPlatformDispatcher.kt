@@ -109,6 +109,7 @@ class AndroidPlatformDispatcher(
             else -> Intent(spec.action)
         }
 
+        spec.targetPackage?.let { intent.setPackage(it) }
         spec.mimeType?.let { intent.type = it }
         for ((key, value) in spec.extras) {
             when (value) {

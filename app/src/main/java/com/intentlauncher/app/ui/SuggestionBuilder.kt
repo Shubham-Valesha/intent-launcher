@@ -55,6 +55,7 @@ object SuggestionBuilder {
                     catalog.resolve(parsed.appQuery).resolvedAppOrNull() != null
 
             is LauncherIntent.WebSearch -> true
+            is LauncherIntent.ComposeMessage -> true
             is LauncherIntent.Calculate -> true
             is LauncherIntent.SetTimer -> true
             is LauncherIntent.SetAlarm -> true

@@ -2,6 +2,8 @@ package com.intentlauncher.app.action
 
 import com.intentlauncher.app.calculator.CalculationProblem
 import com.intentlauncher.app.calculator.CopyStep
+import com.intentlauncher.app.intent.LauncherIntent
+import com.intentlauncher.app.intent.MessageDraft
 
 /** Stable identifiers for every executable capability. */
 enum class ActionId {
@@ -11,6 +13,7 @@ enum class ActionId {
     SET_TIMER,
     SET_ALARM,
     OPEN_NAVIGATION,
+    COMPOSE_MESSAGE,
     CREATE_NOTE,
     CREATE_REMINDER,
 }
@@ -57,6 +60,11 @@ sealed interface ActionParameters {
     data class OpenNavigation(
         val destination: String,
         val preferGoogleMaps: Boolean = false,
+    ) : ActionParameters
+
+    data class ComposeMessage(
+        val request: LauncherIntent.ComposeMessage,
+        val draft: MessageDraft? = null,
     ) : ActionParameters
 
     data class CreateNote(

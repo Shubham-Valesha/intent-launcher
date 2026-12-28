@@ -280,6 +280,31 @@ class EverydayActionViewModelTest {
     }
 
     @Test
+    fun messagePlansAreClearedOnCancelEditAndHome() {
+        val vm = newViewModel()
+        onMain {
+            fun preview() {
+                vm.onQueryChange("Message Mom on WhatsApp: Test draft")
+                vm.onSubmit()
+                val message = vm.state.value.feedback?.messageRequest
+                assertEquals("Mom", message?.recipient)
+                assertEquals("Test draft", message?.body)
+                assertTrue(vm.state.value.feedback?.offerSearch == false)
+            }
+            preview()
+            vm.onCancelAction()
+            assertTrue(vm.state.value.feedback?.messageRequest == null)
+            preview()
+            vm.onQueryChange("Open camera")
+            assertTrue(vm.state.value.feedback == null)
+            preview()
+            vm.resetForNewIntent()
+            assertTrue(vm.state.value.feedback == null)
+            assertEquals("", vm.state.value.query)
+        }
+    }
+
+    @Test
     fun noteConfirmationIsClearedByBackBeforeAnyHandoff() {
         val viewModel = newViewModel()
         onMain {

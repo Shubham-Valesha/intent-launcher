@@ -19,6 +19,8 @@ PHRASES = (
     "open whatsapp",
     "do not open wifi settings",
     "tell me a joke",
+    "message mom on whatsapp",
+    "message mom on whatsapp saying I am on my way",
 )
 
 

@@ -17,7 +17,7 @@ object CommandSpeech {
     private val grammar = GRAMMAR.replace(Regex("\\s+"), " ")
 
     fun refine(model: Model, samples: ShortArray, length: Int, free: String): String {
-        if (SpokenSettings.negated(free)) return free
+        if (SpokenSettings.negated(free) || com.intentlauncher.app.intent.MessageParser.parse(free) != null) return free
         val constrained = Recognizer(model, 16000f, grammar).use {
             it.acceptWaveForm(samples, length)
             JSONObject(it.finalResult).optString("text").trim()

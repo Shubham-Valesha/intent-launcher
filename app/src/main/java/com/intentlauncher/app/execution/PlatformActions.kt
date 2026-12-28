@@ -1,5 +1,8 @@
 package com.intentlauncher.app.execution
 
+import com.intentlauncher.app.intent.MessageDraft
+import com.intentlauncher.app.intent.Messenger
+
 /**
  * Runtime Android API level, injected so planners and intent builders stay
  * pure Kotlin and can be tested against API 29/30/31/33/34/36 without a device.
@@ -28,6 +31,8 @@ sealed interface PlatformRequest {
         val preferGoogleMaps: Boolean = false,
     ) : PlatformRequest
 
+    data class ComposeMessage(val draft: MessageDraft) : PlatformRequest
+
     data class CreateNote(
         val title: String? = null,
         val body: String? = null,
@@ -49,6 +54,7 @@ data class IntentSpec(
     val dataUri: String? = null,
     val mimeType: String? = null,
     val extras: Map<String, Any> = emptyMap(),
+    val targetPackage: String? = null,
 )
 
 sealed interface PlatformIntentResult {
@@ -116,6 +122,25 @@ object PlatformIntentBuilder {
                 },
             ),
         )
+
+        is PlatformRequest.ComposeMessage -> {
+            val draft = request.draft
+            val number = draft.recipient.number
+            when {
+                !draft.valid -> PlatformIntentResult.Unsupported("Choose a valid phone number and message.")
+                draft.app == Messenger.SMS -> PlatformIntentResult.Built(
+                    IntentSpec("android.intent.action.SENDTO", "smsto:$number",
+                        extras = if (draft.body.isEmpty()) emptyMap() else mapOf("sms_body" to draft.body)),
+                )
+                else -> {
+                    val query = if (draft.body.isEmpty()) "" else "?text=${ActionUrls.encode(draft.body)}"
+                    PlatformIntentResult.Built(
+                        IntentSpec(ACTION_VIEW, "https://wa.me/${number.drop(1)}$query",
+                            targetPackage = checkNotNull(draft.app.packageName)),
+                    )
+                }
+            }
+        }
 
         is PlatformRequest.CreateNote -> {
             val title = request.title?.takeIf { it.isNotBlank() }

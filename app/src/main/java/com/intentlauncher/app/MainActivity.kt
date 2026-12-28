@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     onSetDefaultClick = ::requestHomeRole,
                     onOpenHomeSettings = ::openHomeSettings,
                     onDismissRoleNotice = { roleNotice = null },
+                    onConfirmMessage = viewModel::onConfirmMessage,
                     onConfirmAction = viewModel::onConfirmAction,
                     onCancelAction = viewModel::onCancelAction,
                 )

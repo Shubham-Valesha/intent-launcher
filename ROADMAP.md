@@ -138,7 +138,7 @@ entries for the new intents were added; there is still no `INTERNET` or `QUERY_A
 
 ### 3.3 — Compound intentions and workflows
 
-Interpret bounded multi-part requests as a sequence or group of typed actions.
+The preview supports calculation followed by confirmed copy and single-recipient messaging. “Message Mom on WhatsApp” resolves an app and phone number, asks for draft review, then opens the composer. Android’s picker and manual number entry work without granting Contacts access. Arbitrary chains and automatic sending remain outside this implementation.
 
 Examples:
 

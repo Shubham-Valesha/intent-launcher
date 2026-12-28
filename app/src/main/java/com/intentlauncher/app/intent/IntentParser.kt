@@ -24,6 +24,7 @@ class IntentParser(
      * for a search or an unclear request.
      */
     fun parse(rawInput: String, knownAppPhrases: Set<String> = emptySet()): LauncherIntent {
+        MessageParser.parse(rawInput)?.let { return it }
         val text = TextNormalizer.stripPoliteness(rawInput)
         if (text.isBlank()) return LauncherIntent.Unknown
 

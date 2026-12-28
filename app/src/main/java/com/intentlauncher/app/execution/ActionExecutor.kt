@@ -10,6 +10,7 @@ import com.intentlauncher.app.action.CalculatorHandler
 import com.intentlauncher.app.action.OpenApplicationHandler
 import com.intentlauncher.app.action.PlanRejectionKind
 import com.intentlauncher.app.action.WebSearchHandler
+import com.intentlauncher.app.action.handlers.ComposeMessageHandler
 import com.intentlauncher.app.action.handlers.CreateNoteHandler
 import com.intentlauncher.app.action.handlers.CreateReminderHandler
 import com.intentlauncher.app.action.handlers.OpenNavigationHandler
@@ -58,6 +59,7 @@ class ActionExecutor(
             SetTimerHandler(platformDispatcher),
             SetAlarmHandler(platformDispatcher),
             OpenNavigationHandler(platformDispatcher),
+            ComposeMessageHandler(platformDispatcher),
             CreateNoteHandler(platformDispatcher),
             CreateReminderHandler(platformDispatcher),
         ),
@@ -157,6 +159,7 @@ class ActionExecutor(
             ActionId.OPEN_NAVIGATION,
             ActionId.CREATE_NOTE,
             ActionId.CREATE_REMINDER,
+            ActionId.COMPOSE_MESSAGE,
         )
     }
 }

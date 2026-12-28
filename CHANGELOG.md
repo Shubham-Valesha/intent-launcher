@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Compound messaging requests with app selection, optional local contact matching, Android’s one-number picker, and editable WhatsApp, WhatsApp Business or SMS drafts. Sending stays in the destination app.
+
 - A blue glass Home screen with animated native battery and year progress widgets. The day count includes today and refreshes at local midnight.
 - Optional “Hey Intent” on unlocked Home, tap-to-speak and typed action previews.
 - Experimental offline English recognition with Vosk and local planning with FunctionGemma 270M. A debug installer verifies the model separately from the APK.

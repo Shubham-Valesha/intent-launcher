@@ -52,6 +52,14 @@ class ActionValidator {
                 Result.Valid(intent)
             }
 
+        is LauncherIntent.ComposeMessage -> when {
+            intent.recipient.isBlank() || intent.recipient.length > 80 ->
+                Result.Invalid("Choose one recipient and one app. Try “Message Mom on WhatsApp”.")
+            intent.body.length > 1000 || intent.body.any { it.isISOControl() && it != '\n' } ->
+                Result.Invalid("Use a message of up to 1,000 characters.")
+            else -> Result.Valid(intent)
+        }
+
         is LauncherIntent.Calculate -> Result.Valid(intent)
 
         is LauncherIntent.SetTimer -> Result.Valid(intent)
