@@ -161,12 +161,10 @@ internal fun VoiceControls(
     val connected = !offline && router.enabled
     var localCapture by remember { mutableStateOf(false) }
     var localReady by remember { mutableStateOf(false) }
-    var source by remember { mutableStateOf("") }
     var resumed by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var capturing by rememberSaveable { mutableStateOf(false) }
     var request by remember { mutableStateOf<String?>(null) }
-    var preview by remember { mutableStateOf<AgentCommand?>(null) }
     var notice by remember { mutableStateOf("") }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         capturing = false
@@ -233,7 +231,7 @@ internal fun VoiceControls(
         onPauseOrDispose { resumed = false; localCapture = false }
     }
     val wake = !LocalInspectionMode.current && resumed && !capturing && !localCapture && request == null &&
-        preview == null && state.query.isBlank() && state.feedback == null &&
+        state.query.isBlank() && state.feedback == null &&
         prefs.getBoolean("wake", false) && WakeWord.permitted(context) && WakeWord.installed(context)
     LaunchedEffect(wake) {
         if (!wake) return@LaunchedEffect
@@ -261,26 +259,39 @@ internal fun VoiceControls(
                 onSubmit()
                 return@LaunchedEffect
             }
-            source = ""
-            preview = when {
+            val command = when {
                 offline -> {
-                    val start = android.os.SystemClock.elapsedRealtime()
                     val suggestion = withContext(Dispatchers.IO) {
                         try {
                             LocalAgent.suggest(context, original)
                         } catch (_: Exception) { null }
                         catch (_: LinkageError) { null }
                     }
-                    val duration = android.os.SystemClock.elapsedRealtime() - start
-                    source = if (suggestion == null) "Local rules · offline" else "FunctionGemma · $duration ms"
                     suggestion ?: LocalSuggestion.fallback(original)
                 }
                 connected -> withContext(Dispatchers.IO) { router.plan(original) }
                 else -> CommandProtocol.local(original)
             }
-            val generated = preview as? AgentCommand.Launcher
-            if (generated != null && MessageParser.parse(generated.query) != null) preview = null
-            if (preview == null) notice = "No supported action found. Try a single command."
+            if (command != null && !WakeWord.unlocked(context)) return@LaunchedEffect
+            when (command) {
+                null -> notice = "No supported action found. Try a single command."
+                is AgentCommand.Launcher -> {
+                    if (MessageParser.parse(command.query) != null) {
+                        notice = "No supported action found. Try a single command."
+                    } else {
+                        onQueryChange(command.query)
+                        onSubmit()
+                    }
+                }
+                else -> {
+                    notice = try {
+                        PhoneActions.apply(context, command)
+                    } catch (_: Exception) {
+                        "Android could not complete this action. Check Settings."
+                    }
+                    onQueryChange("")
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -292,7 +303,6 @@ internal fun VoiceControls(
     LaunchedEffect(state.query, state.feedback) {
         if (state.feedback != null || (request != null && request != state.query)) {
             request = null
-            preview = null
         }
     }
 
@@ -326,33 +336,7 @@ internal fun VoiceControls(
         TextButton(
             onClick = { keyboard?.hide(); notice = ""; request = state.query },
             enabled = request == null && !capturing && !localCapture,
-        ) { Text(if (MessageParser.parse(state.query) != null) "Review message" else if (connected) "Ask agent" else "Preview local command") }
+        ) { Text(if (MessageParser.parse(state.query) != null) "Review message" else if (connected) "Ask agent" else "Run local command") }
     }
     if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall)
-    preview?.let { command ->
-        val access = PhoneActions.needsAccess(context, command)
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text("Review action") },
-            text = {
-                Text((if (source.isBlank()) "" else "$source\n\n") + "Request: ${state.query}\n\n" + PhoneActions.describe(command) + if (access)
-                    "\n\nAllow Modify system settings in Android, then repeat the command." else "")
-            },
-            dismissButton = { TextButton(onClick = { preview = null }) { Text("Cancel") } },
-            confirmButton = {
-                TextButton(onClick = {
-                    preview = null
-                    if (!WakeWord.unlocked(context)) return@TextButton
-                    if (command is AgentCommand.Launcher) {
-                        onQueryChange(command.query)
-                        onSubmit()
-                    } else {
-                        notice = try { PhoneActions.apply(context, command) }
-                            catch (_: Exception) { "Android could not complete this action. Check Settings." }
-                        onQueryChange("")
-                    }
-                }) { Text(if (access) "Open permissions" else "Confirm") }
-            },
-        )
-    }
 }

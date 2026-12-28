@@ -11,6 +11,9 @@ class LocalSuggestionTest {
         assertEquals("Open WhatsApp", SpokenSettings.select("open what's up", "open whats app"))
         assertEquals("open a document", SpokenSettings.select("open a document", "[unk] open maps"))
         assertEquals("show surat on the map", SpokenSettings.select("show surat on the map", "[unk] on app"))
+        // The settings grammar cannot rewrite a message recipient or its channel.
+        assertEquals("message mom on what sir", SpokenSettings.select("message mom on what sir", "[unk] whats app"))
+        assertEquals("message mom and what's up", SpokenSettings.select("message mom and what's up", "[unk] whats app"))
         assertNull(LocalSuggestion.fallback(SpokenSettings.select("open wifi", "do not open wi fi settings")))
     }
 

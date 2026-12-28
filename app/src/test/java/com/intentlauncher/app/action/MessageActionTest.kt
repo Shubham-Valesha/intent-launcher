@@ -20,6 +20,37 @@ class MessageActionTest {
         }
     }
 
+    @Test fun spokenVoskChannelVariantsKeepRecipientChannelAndDraft() {
+        // Synthetic transcripts: the small Vosk English model has no "WhatsApp" token.
+        for (input in listOf(
+            "message mom on whatsapp",
+            "message mom on what's app",
+            "message mom on what's up",
+            "message mom on what sir",
+            "message mom on what surf",
+            "message mom on what's that",
+            "message mom and what's up",
+            "message mom or what's up",
+        )) {
+            assertEquals(input, LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP),
+                MessageParser.parse(input))
+        }
+        assertEquals(LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP, "i am on my way"),
+            MessageParser.parse("message mom on what's up saying i am on my way"))
+        assertEquals(LauncherIntent.ComposeMessage("mom", Messenger.BUSINESS),
+            MessageParser.parse("message mom on what's up business"))
+    }
+
+    @Test fun ambiguousSpokenChannelsAreRejectedWithoutGuessingARecipient() {
+        // "mom on" can collapse into "moment"; never repair that into a contact.
+        val merged = MessageParser.parse("message moment what's up")
+        assertNotNull(merged)
+        assertTrue(merged!!.recipient.isBlank())
+        assertNotEquals(LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP), merged)
+        assertTrue(planned("message moment what's up") is ActionPlanResult.Rejected)
+        assertTrue(planned("message mom and SMS") is ActionPlanResult.Rejected)
+    }
+
     @Test fun preservesMessagePunctuationAndAppSelection() {
         assertEquals(LauncherIntent.ComposeMessage("Mom", Messenger.BUSINESS, "Meet at 5:30!"),
             parser.parse("Message Mom on WhatsApp Business: Meet at 5:30!"))

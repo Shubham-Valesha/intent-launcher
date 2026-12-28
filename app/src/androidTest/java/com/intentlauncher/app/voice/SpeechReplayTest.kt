@@ -32,15 +32,21 @@ class SpeechReplayTest {
                 val pcm = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                 val recognizer = if (index == 0) Recognizer(model, 16000f, """["hey intent", "[unk]"]""")
                     else Recognizer(model, 16000f)
-                val transcript = recognizer.use { decode(model, it, ShortArray(pcm.remaining()).also(pcm::get), index == 0) }
+                val total = pcm.remaining()
+                val decoded = recognizer.use { decode(model, it, ShortArray(total).also(pcm::get), index == 0) }
+                val transcript = decoded.text
+                val parsed = if (index >= 10) MessageParser.parse(transcript) else null
                 val ok = if (index >= 10) {
                     val body = if (index == 10) "" else "i am on my way"
-                    MessageParser.parse(transcript) == LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP, body)
+                    parsed == LauncherIntent.ComposeMessage("mom", Messenger.WHATSAPP, body)
                 } else if (target == null) {
                     val proposal = LocalAgent.suggest(context, transcript) ?: LocalSuggestion.fallback(transcript)
                     transcript.isNotBlank() && proposal == null
                 } else transcript.equals(target, ignoreCase = true)
-                Log.i("IntentSpeechTest", "sample=$index match=$ok")
+                // Fixtures are synthetic. Log the transcript and parsed fields so a
+                // mismatch shows whether endpointing, channel or draft was wrong.
+                Log.i("IntentSpeechTest", "sample=$index match=$ok endpointSamples=${decoded.consumed}/$total " +
+                    "transcript=${transcript.take(160)}" + (if (parsed != null) " parsed=$parsed" else ""))
                 // Free-form place names vary by voice. Track separately from the fixed vocabulary.
                 if (!ok && index != 6) wrong += index
             }
@@ -48,7 +54,9 @@ class SpeechReplayTest {
         }
     }
 
-    private fun decode(model: Model, recognizer: Recognizer, audio: ShortArray, wake: Boolean): String {
+    private data class Decoded(val text: String, val consumed: Int)
+
+    private fun decode(model: Model, recognizer: Recognizer, audio: ShortArray, wake: Boolean): Decoded {
         val buffer = ShortArray(1600)
         var used = 0
         while (used < audio.size) {
@@ -58,9 +66,9 @@ class SpeechReplayTest {
             val end = recognizer.acceptWaveForm(buffer, count)
             val words = if (end) JSONObject(recognizer.result).optString("text")
                 else JSONObject(recognizer.partialResult).optString("partial")
-            if (wake && words == "hey intent") return words
-            if (!wake && end && words.isNotBlank()) return CommandSpeech.refine(model, audio, used, words)
+            if (wake && words == "hey intent") return Decoded(words, used)
+            if (!wake && end && words.isNotBlank()) return Decoded(CommandSpeech.refine(model, audio, used, words), used)
         }
-        return ""
+        return Decoded("", 0)
     }
 }

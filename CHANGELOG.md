@@ -11,11 +11,15 @@ All notable changes to this project are documented here. The format follows
 - Compound messaging requests with app selection, optional local contact matching, Android’s one-number picker, and editable WhatsApp, WhatsApp Business or SMS drafts. Sending stays in the destination app.
 
 - A blue glass Home screen with animated native battery and year progress widgets. The day count includes today and refreshes at local midnight.
-- Optional “Hey Intent” on unlocked Home, tap-to-speak and typed action previews.
+- Optional “Hey Intent” on unlocked Home, tap-to-speak and typed commands. Local and agent actions run directly without a separate **Review action** dialog.
 - Experimental offline English recognition with Vosk and local planning with FunctionGemma 270M. A debug installer verifies the model separately from the APK.
-- Optional OpenRouter planning with an Android Keystore-protected credential and an explicit review step.
-- Confirmed volume, brightness, rotation and timeout controls plus Android settings panels.
+- Optional OpenRouter planning with an Android Keystore-protected credential; model results are validated before running.
+- Direct volume, brightness, rotation and timeout controls plus Android settings panels.
 - Calculator requests to copy a result or GST total after a tap, and new widget, voice and device tests.
+
+### Fixed
+
+- Short offline messaging requests such as “Message Mom on WhatsApp” keep the recipient, channel and draft when Vosk spells WhatsApp as “what’s up”, “what sir”, “what surf” or “what’s that”, or merges the joining word. Ambiguous merged recipients are rejected instead of guessed.
 
 ### Planned
 

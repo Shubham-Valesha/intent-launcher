@@ -49,6 +49,7 @@ class IntentScreenTest {
         state: IntentUiState,
         liveState: MutableState<IntentUiState>? = null,
         onQueryChange: (String) -> Unit = {},
+        onSubmit: () -> Unit = {},
         onSuggestionClick: (Suggestion) -> Unit = {},
         onCandidateSelected: (InstalledApp) -> Unit = {},
         onOpenSettings: () -> Unit = {},
@@ -61,7 +62,7 @@ class IntentScreenTest {
                     isDefaultLauncher = true,
                     roleNotice = null,
                     onQueryChange = onQueryChange,
-                    onSubmit = {},
+                    onSubmit = onSubmit,
                     onSuggestionClick = onSuggestionClick,
                     onRecentActionClick = {},
                     onCandidateSelected = onCandidateSelected,
@@ -93,17 +94,19 @@ class IntentScreenTest {
     }
 
     @Test
-    fun localSettingsChangeRequiresReviewAndCanBeCancelled() {
-        render(IntentUiState(query = "Set brightness to 60%"))
-        compose.onNodeWithText("Preview local command").performScrollTo().performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText("Review action").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Review action").assertIsDisplayed()
-        compose.onNodeWithText("manual brightness", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
+    fun localCommandRunsWithoutReviewDialog() {
+        var submitted = 0
+        val liveState = mutableStateOf(IntentUiState(query = "open camera"))
+        render(
+            state = IntentUiState(query = "open camera"),
+            liveState = liveState,
+            onQueryChange = { liveState.value = liveState.value.copy(query = it) },
+            onSubmit = { submitted++ },
+        )
+        compose.onNodeWithText("Run local command").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 20_000) { submitted == 1 }
         compose.onNodeWithText("Review action").assertDoesNotExist()
-        compose.onNodeWithText("Set brightness to 60%").assertExists()
+        compose.runOnIdle { assertTrue(liveState.value.query.isNotBlank()) }
     }
 
     @Test

@@ -21,7 +21,7 @@ Say **“Hey Intent”**, wait for **Listening**, then ask **“Set brightness t
 - Two glass tiles share the blue theme. The battery tile uses Android’s current level and charging state. The year tile has a 19-column grid with a dot for each day, including leap day. Bright dots mark completed days. The count includes today and refreshes at local midnight, after a time zone change and when Home resumes.
 - The launcher leaves the clock to Android. The widgets, battery fill and voice state animate as they change.
 - The optional **Hey Intent** listener runs on an empty, unlocked launcher screen. Typing or leaving Home releases the microphone. You can try the app before setting it as your default Home.
-- Say **“Open Bluetooth settings”** or **“Set media volume to thirty percent.”** Volume, manual brightness, auto-rotation and screen timeout support direct changes after review. Display changes require Android’s **Modify system settings** access. For protected switches such as Wi-Fi, the launcher opens the relevant Android panel.
+- Say **“Open Bluetooth settings”** or **“Set media volume to thirty percent.”** Volume, manual brightness, auto-rotation and screen timeout run directly without a separate review dialog. Display changes require Android’s **Modify system settings** access. For protected switches such as Wi-Fi, the launcher opens the relevant Android panel.
 - Type **“Calculate 18% GST on 5000 and copy the total.”** Review the tax and total, then tap **Copy total (5900)**. The calculation leaves the clipboard alone until you tap.
 
 ## Message someone
@@ -40,7 +40,7 @@ Try these by voice or type one and tap **Continue** or **Review message**.
 
 Check the recipient’s full number and draft, then tap **Open WhatsApp**, **Open WhatsApp Business** or **Open SMS**. The receiving app handles the final **Send** tap. An empty draft opens the conversation for you to type. The launcher never sends messages automatically. If the selected app is missing, the launcher reports the failure and keeps the original request. It never falls back to opening a WhatsApp link in the browser.
 
-Recognized messaging commands bypass FunctionGemma and OpenRouter. Android’s speech service may process speech online when offline mode is disabled. For private messages, type or use offline speech and review the transcript, especially names. Only one recipient and one app are supported per request.
+Recognized messaging commands bypass FunctionGemma and OpenRouter. Android’s speech service may process speech online when offline mode is disabled. For private messages, type or use offline speech and review the transcript, especially names. Common Vosk spellings of WhatsApp such as “what’s up” or “what sir” stay the channel, not the recipient; an ambiguous merged recipient is rejected instead of guessed. Only one recipient and one app are supported per request.
 
 ## FunctionGemma experiment
 
@@ -58,7 +58,7 @@ The installer downloads the 270M-parameter [FunctionGemma Mobile Actions model](
 
 **Settings → FunctionGemma · Offline** defaults on when this model is installed. Tap to speak, grant microphone access, and wait for **Listening**. English voice capture uses Vosk. The first use downloads its 40 MB model if missing. After both models are installed, recognition and planning work locally. No OpenRouter key is needed. Turning offline mode off restores the speech and cloud options below.
 
-Try “Open WiFi settings”, “Show Surat on the map” or “Set brightness to 60%”. For typed tests, enter a command and tap **Preview local command**. **Continue** bypasses the model. The review shows either FunctionGemma with elapsed milliseconds or local rules. The launcher checks tool arguments against the request and requires confirmation. It does not automatically retry in the cloud. Opening an external app can use that app’s network connection.
+Try “Open WiFi settings”, “Show Surat on the map” or “Set brightness to 60%”. For typed tests, enter a command and tap **Run local command**. **Continue** bypasses the model. Local commands run through FunctionGemma or the local rules directly, without a **Review action** dialog. The launcher checks tool arguments against the request before applying an action. It does not automatically retry in the cloud. Opening an external app can use that app’s network connection.
 
 ### Offline checks on a debug device
 
@@ -70,15 +70,15 @@ adb -s "$SERIAL" shell am instrument -w -e class com.intentlauncher.app.voice.Lo
 adb -s "$SERIAL" shell logcat -d -s IntentBenchmark:I
 ```
 
-To check recognition without opening the microphone, use Python with `piper-tts` 1.9.2, FFmpeg, tar and a local English Piper voice with its matching JSON file. Run `python scripts/replay-offline-speech.py "$SERIAL" /path/to/voice.onnx`. The script generates twelve artificial samples and removes them from the app cache after the test. Sample 6 tracks the pronunciation of Surat separately because place names can vary across voices. Add `--full` to run the full suite, which launches the UI and writes test values to the clipboard.
+To check recognition without opening the microphone, use Python with `piper-tts` 1.9.2, FFmpeg, tar and a local English Piper voice with its matching JSON file. Run `python scripts/replay-offline-speech.py "$SERIAL" /path/to/voice.onnx`. Deterministic Piper settings keep repeated isolated and full replays on identical PCM. The script generates twelve artificial samples and removes them from the app cache after the test. Sample 6 tracks the pronunciation of Surat separately because place names can vary across voices. Add `--full` to run the full suite, which launches the UI and writes test values to the clipboard.
 
 ## Voice settings
 
 1. In **Settings**, switch on **Listen for “Hey Intent”** and allow microphone access. Keep Settings open during the one-time 40 MB [Vosk English model](https://alphacephei.com/vosk/models) download. The launcher verifies the archive before installation.
 2. Return to an empty, unlocked Home screen. Wait for **Say “Hey Intent”**, say the phrase, then wait for **Listening** in offline mode or the Android speech prompt otherwise. The wake listener stops outside Home. With offline mode off, tap to speak uses Android’s speech service, which may process commands online.
 3. To try cloud planning, turn off FunctionGemma offline mode and enter a spending-limited OpenRouter key in Settings. Saving it enables sending the recognized command text and explicit **Ask agent** requests to [GPT-4.1 Nano](https://openrouter.ai/openai/gpt-4.1-nano) through OpenRouter. Review provider privacy and pricing before enabling it. Remove the key to disable cloud planning.
-4. Try “Set brightness to 60%”, “Set media volume to 30%”, “Turn on auto rotation”, “Set screen timeout to 60 seconds”, or “Open Wi-Fi settings”. Review the proposed action. If Android requests **Modify system settings**, grant access only if desired, then repeat the request. Protected settings require completing the change in Android.
-5. Typed **Continue** uses the existing local parser. **Preview local command** includes settings when the agent is off. The assistant handles one action at a time.
+4. Try “Set brightness to 60%”, “Set media volume to 30%”, “Turn on auto rotation”, “Set screen timeout to 60 seconds”, or “Open Wi-Fi settings”. The command runs without a **Review action** dialog. If Android requests **Modify system settings**, grant access only if desired, then repeat the request. Protected settings require completing the change in Android.
+5. Typed **Continue** uses the existing local parser. **Run local command** includes settings when the agent is off. The assistant handles one action at a time.
 
 ## Earlier keyboard interface
 
@@ -362,13 +362,13 @@ The preview was tested on a Nothing Phone (2) running Android 16. The [Android w
 
 | Check | Result |
 | --- | --- |
-| JVM | 248 passed, including widget rollovers, command validation, speech normalization, negative requests and calculator confirmation |
-| Android instrumentation | 45 of 46 passed in the messaging build. All three draft UI tests and cancellation checks passed. The short spoken WhatsApp sample failed in the full suite, then passed in three separate replays. |
+| JVM | 250 passed, including widget rollovers, command validation, speech normalization, Vosk channel spellings, negative requests and calculator confirmation |
+| Android instrumentation | 46 of 46 passed twice in full-suite replays after removing the **Review action** dialog and fixing short offline messaging. All draft UI tests and cancellation checks passed. Both WhatsApp speech samples passed in three isolated replays and both full runs. |
 | Offline text proposals | 7 of 8 supported requests matched through FunctionGemma. Local rules handled “Open WhatsApp”. The launcher declined both negative controls (“Tell me a joke” and “Do not open WiFi settings”). |
 | Model latency | Median 679 ms across those 10 prompts, including engine startup on CPU. Range 625–1,030 ms, excluding speech recognition. |
-| Synthetic English speech | 10 of 12 matched in the full run. “Message Mom on WhatsApp saying I am on my way” worked. The shorter command was inconsistent and the separately tracked Surat sample missed. Both requests worked when typed. |
+| Synthetic English speech | 11 of 12 matched in two full runs. Both “Message Mom on WhatsApp” and “Message Mom on WhatsApp saying I am on my way” passed consistently. The separately tracked Surat sample missed (“show seurat on the map”); the typed request worked. |
 
-The offline checks use fixed prompts and synthetic English speech. They measure proposal quality before confirmation. They do not establish accuracy for live microphones, accents or arbitrary commands. These results exclude live OpenRouter requests.
+The offline checks use fixed prompts and deterministic synthetic English speech. They measure recognition and the resulting local action. They do not establish accuracy for live microphones, accents or arbitrary commands. These results exclude live OpenRouter requests.
 
 ## Project structure
 
