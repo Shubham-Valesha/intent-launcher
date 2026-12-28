@@ -7,7 +7,7 @@ ground rules keep it coherent.
 
 1. **The intent engine stays deterministic and offline.** No LLM calls, no network lookups, no
    telemetry. New phrases belong in `IntentParser` / `AppAliases`, with tests.
-2. **No new permissions without discussion.** The app currently requests none. A change that adds
+2. **No new permissions without discussion.** See [SECURITY.md](SECURITY.md) for the current scope. A change that adds
    a permission needs a strong justification in the issue first.
 3. **Failures are values, not crashes.** Follow the `ExecutionResult` pattern in
    `execution/ActionExecutor.kt`.
@@ -45,6 +45,7 @@ On Windows use `gradlew.bat`.
 | `apps/` | PackageManager discovery, matching, launching |
 | `execution/` | Intent → action, typed results |
 | `launcher/` | Home role APIs |
+| `voice/` | Optional speech and planning, separate from the deterministic parser. Require review before executing a proposal. |
 | `ui/` | Compose screen, view model, theme |
 | `app/src/test/` | JVM unit tests |
 

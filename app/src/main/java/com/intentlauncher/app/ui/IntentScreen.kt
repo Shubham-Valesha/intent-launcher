@@ -7,9 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import android.content.res.Configuration
-import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,7 +53,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import com.intentlauncher.app.ui.theme.glass
+import com.intentlauncher.app.ui.theme.slateBackground
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -64,7 +69,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -82,17 +86,12 @@ import com.intentlauncher.app.memory.ActionRecord
 import com.intentlauncher.app.ui.components.AppIcon
 import com.intentlauncher.app.ui.components.FeedbackPanel
 import com.intentlauncher.app.ui.components.SuggestionChip
-import com.intentlauncher.app.ui.theme.BackgroundBottom
-import com.intentlauncher.app.ui.theme.BackgroundMid
-import com.intentlauncher.app.ui.theme.BackgroundTop
 import com.intentlauncher.app.ui.theme.IntentLauncherTheme
-import kotlinx.coroutines.delay
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalFocusManager
 
 /**
- * The entire first screen: clock, one question, one input, one action, plus
+ * The entire first screen: two live widgets, one question, one input, one action, plus
  * compact recent/frequent shortcuts once the optional memory is enabled.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -122,35 +121,23 @@ fun IntentScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val clockFormatter = remember {
-        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-        DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
-    }
-    val clockText = rememberClockText(clockFormatter)
-
-    // Autofocus once the window is attached, so the keyboard is ready instantly.
-    LaunchedEffect(Unit) {
-        delay(220)
-        runCatching { focusRequester.requestFocus() }
-    }
-
-    // Re-focus when the launcher is re-opened, a chip pre-fills the field, or
-    // settings close.
+    val focus = LocalFocusManager.current
+    // Only an explicit text prefill should bring up the keyboard on Home.
     LaunchedEffect(state.focusRequest, state.settingsOpen) {
-        if (state.settingsOpen) {
-            keyboard?.hide()
-        } else if (state.focusRequest > 0) {
+        if (!state.settingsOpen && state.focusRequest > 0 && state.query.isNotBlank()) {
             runCatching { focusRequester.requestFocus() }
             keyboard?.show()
+        } else {
+            focus.clearFocus()
+            keyboard?.hide()
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BackgroundTop, BackgroundMid, BackgroundBottom)))
+            .slateBackground(),
     ) {
         if (state.settingsOpen) {
             SettingsScreen(
@@ -204,7 +191,6 @@ fun IntentScreen(
                                 .padding(vertical = 16.dp),
                         ) {
                             HeaderRow(
-                                clockText = clockText,
                                 showSetup = !isDefaultLauncher,
                                 onSetDefaultClick = onSetDefaultClick,
                                 onOpenSettings = onOpenSettings,
@@ -253,6 +239,8 @@ fun IntentScreen(
                                 },
                             )
 
+                            Spacer(Modifier.height(12.dp))
+                            HomeWidgets()
                             ShortcutsAndSuggestions(
                                 state = state,
                                 compact = true,
@@ -262,17 +250,16 @@ fun IntentScreen(
                         }
                     }
                 } else {
-                    // Portrait: unchanged single-column unlock experience.
+                    // Portrait keeps both widgets above the prompt.
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp),
                     ) {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(4.dp))
 
                         HeaderRow(
-                            clockText = clockText,
                             showSetup = !isDefaultLauncher,
                             onSetDefaultClick = onSetDefaultClick,
                             onOpenSettings = onOpenSettings,
@@ -286,7 +273,9 @@ fun IntentScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(56.dp))
+                        Spacer(Modifier.height(10.dp))
+                        HomeWidgets()
+                        Spacer(Modifier.height(24.dp))
 
                         QuestionSection(
                             state = state,
@@ -347,7 +336,7 @@ private fun QuestionSection(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(6.dp))
 
     Text(
         text = "What did you unlock your phone to do?",
@@ -355,7 +344,12 @@ private fun QuestionSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    Spacer(Modifier.height(if (compact) 20.dp else 32.dp))
+    Spacer(Modifier.height(if (compact) 14.dp else 18.dp))
+
+    key(state.focusRequest) {
+        VoiceControls(state, onQueryChange, onSubmit)
+    }
+    Spacer(Modifier.height(12.dp))
 
     IntentionField(
         value = state.query,
@@ -366,18 +360,29 @@ private fun QuestionSection(
 
     Spacer(Modifier.height(14.dp))
 
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) 0.97f else 1f, tween(150), label = "Submit press")
+    val fill by animateColorAsState(
+        if (state.query.isBlank()) Color.Transparent else MaterialTheme.colorScheme.primary,
+        tween(220),
+        label = "Submit fill",
+    )
     Button(
         onClick = onSubmit,
+        interactionSource = interaction,
         enabled = state.query.isNotBlank(),
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 52.dp else 56.dp),
-        shape = RoundedCornerShape(18.dp),
+            .height(if (compact) 52.dp else 56.dp)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .glass(CircleShape),
+        shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
+            containerColor = fill,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            disabledContainerColor = fill,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
@@ -389,6 +394,7 @@ private fun QuestionSection(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun FeedbackSection(
     state: IntentUiState,
     compact: Boolean,
@@ -401,11 +407,13 @@ private fun FeedbackSection(
 ) {
     AnimatedVisibility(
         visible = state.feedback != null,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
         val feedback = state.feedback
         if (feedback != null) {
+            val result = remember { BringIntoViewRequester() }
+            LaunchedEffect(feedback) { result.bringIntoView() }
             FeedbackPanel(
                 feedback = feedback,
                 nearbyApps = state.nearbyApps,
@@ -415,7 +423,7 @@ private fun FeedbackSection(
                 onCandidateSelected = onCandidateSelected,
                 onConfirmAction = onConfirmAction,
                 onCancelAction = onCancelAction,
-                modifier = Modifier.padding(top = if (compact) 0.dp else 18.dp),
+                modifier = Modifier.bringIntoViewRequester(result).padding(top = if (compact) 0.dp else 18.dp),
             )
         }
     }
@@ -492,7 +500,7 @@ private fun ShortcutsAndSuggestions(
     Spacer(Modifier.height(if (compact) 24.dp else 36.dp))
 
     Text(
-        text = "Runs on-device. No cloud AI.",
+        text = "Voice and OpenRouter preferences are in Settings.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
     )
@@ -500,7 +508,6 @@ private fun ShortcutsAndSuggestions(
 
 @Composable
 private fun HeaderRow(
-    clockText: String,
     showSetup: Boolean,
     onSetDefaultClick: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -509,14 +516,6 @@ private fun HeaderRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = clockText,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f),
-        )
-
-        Spacer(Modifier.weight(1f))
-
         if (showSetup) {
             Surface(
                 modifier = Modifier
@@ -533,8 +532,8 @@ private fun HeaderRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Spacer(Modifier.width(4.dp))
         }
+        Spacer(Modifier.weight(1f))
 
         TextButton(
             onClick = onOpenSettings,
@@ -656,10 +655,9 @@ private fun IntentionField(
     )
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), borderColor),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
     ) {
         Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
             BasicTextField(
@@ -701,7 +699,7 @@ private fun IntentionField(
                             Text(
                                 text = "e.g. Open YouTube",
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             )
                         }
                         innerTextField()
@@ -712,18 +710,7 @@ private fun IntentionField(
     }
 }
 
-@Composable
-private fun rememberClockText(formatter: DateTimeFormatter): String {
-    val time by produceState(initialValue = LocalTime.now().format(formatter)) {
-        while (true) {
-            delay(1_000L)
-            value = LocalTime.now().format(formatter)
-        }
-    }
-    return time
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF08090B)
+@Preview(showBackground = true, backgroundColor = 0xFF0A131F)
 @Composable
 private fun IntentScreenPreview() {
     val recent = listOf(
@@ -772,7 +759,7 @@ private fun IntentScreenPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF08090B)
+@Preview(showBackground = true, backgroundColor = 0xFF0A131F)
 @Composable
 private fun IntentScreenAmbiguousPreview() {
     val candidates = listOf(

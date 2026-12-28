@@ -1,47 +1,68 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="Intent Launcher — type what you want to do. It opens." width="100%">
-</p>
+# Intent Launcher
 
 <p align="center">
   <a href="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml"><img alt="Android CI" src="https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml/badge.svg?branch=main"></a>
-  <img alt="Release 3.2" src="https://img.shields.io/badge/release-3.2-brightgreen?style=for-the-badge">
-  <img alt="223 JVM tests passing" src="https://img.shields.io/badge/tests-223%20passing-brightgreen?style=for-the-badge">
+  <img alt="Voice preview" src="https://img.shields.io/badge/main-voice%20preview-blue?style=for-the-badge">
+  <img alt="240 JVM tests passing" src="https://img.shields.io/badge/tests-240%20passing-brightgreen?style=for-the-badge">
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-  <img alt="Kotlin 2.0" src="https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
+  <img alt="Kotlin 2.2" src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
   <img alt="Jetpack Compose Material 3" src="https://img.shields.io/badge/Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge">
 </p>
 
-<p align="center">
-  <b>Your phone has an app drawer. You have an intention.</b><br>
-  Intent Launcher replaces icon hunting with one focused question:<br>
-  <i>“What did you unlock your phone to do?”</i>
-</p>
+Say **“Hey Intent”**, wait for **Listening**, then ask **“Set brightness to sixty percent.”** Intent Launcher shows the action and waits for you to confirm. You can also tap to speak or type a command.
 
-<p align="center">
-  <code>100% on-device</code> · <code>zero runtime permissions</code> · <code>no cloud AI</code> · <code>no accounts</code>
-</p>
+**[Build the voice preview](#build-from-source)** · [Set up offline speech](#functiongemma-experiment) · [Try typed commands](#what-can-you-type) · [Install the preview](#install) · [Test results](#testing-and-quality)
 
-<p align="center">
-  <a href="#install"><b>Install 3.2</b></a> ·
-  <a href="#what-can-you-type"><b>Try it</b></a> ·
-  <a href="#whats-new-in-32"><b>What's new</b></a> ·
-  <a href="#how-it-works"><b>How it works</b></a> ·
-  <a href="#build-from-source"><b>Build</b></a>
-</p>
+> The voice and glass UI preview is on `main`. The [latest published APK](https://github.com/Shubham-Valesha/intent-launcher/releases/latest) is v0.2.0. Build from source for voice, widgets and the 3.2 action engine.
 
----
+## What’s on Home
 
-## The idea
+- Two glass tiles share the blue theme. The battery tile uses Android’s current level and charging state. The year tile has a 19-column grid with a dot for each day, including leap day. Bright dots mark completed days. The count includes today and refreshes at local midnight, after a time zone change and when Home resumes.
+- The launcher leaves the clock to Android. The widgets, battery fill and voice state animate as they change.
+- The optional **Hey Intent** listener runs on an empty, unlocked launcher screen. Typing or leaving Home releases the microphone. You can try the app before setting it as your default Home.
+- Say **“Open Bluetooth settings”** or **“Set media volume to thirty percent.”** Volume, manual brightness, auto-rotation and screen timeout support direct changes after review. Display changes require Android’s **Modify system settings** access. For protected switches such as Wi-Fi, the launcher opens the relevant Android panel.
+- Type **“Calculate 18% GST on 5000 and copy the total.”** Review the tax and total, then tap **Copy total (5900)**. The calculation leaves the clipboard alone until you tap.
 
-Android home screens are filing cabinets: pages of icons, folders, and widgets. But you rarely
-wake your phone to *browse apps* — you wake it to **do one thing**. Open WhatsApp. Take a photo.
-Find out whether that restaurant is open.
+## FunctionGemma experiment
 
-Intent Launcher is a home screen built around that moment. Type the intention in plain English and
-it opens the right app, runs a Google search, calculates the answer locally, or prepares a timer,
-alarm, map lookup, note, or reminder for the right Android app. No app drawer, no cloud AI, no
-account, no waiting.
+Build the debug app on a machine with ADB and use a 64-bit Android phone. Set `SERIAL` to the device identifier shown by `adb devices -l`.
+
+```bash
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s "$SERIAL" install -r -t app/build/outputs/apk/debug/app-debug.apk
+scripts/install-local-model.sh "$SERIAL"
+adb -s "$SERIAL" shell am force-stop com.intentlauncher.app
+adb -s "$SERIAL" shell am start -n com.intentlauncher.app/.MainActivity
+```
+
+The installer downloads the 270M-parameter [FunctionGemma Mobile Actions model](https://huggingface.co/litert-community/functiongemma-mobile-actions_q8_ekv1024.litertlm) separately from the APK and verifies the 284 MB file before and after transfer. See the [Gemma terms](https://ai.google.dev/gemma/terms). This setup uses ADB's debug-only run-as command. Uninstalling the app removes its private model copy.
+
+**Settings → FunctionGemma · Offline** defaults on when this model is installed. Tap to speak, grant microphone access, and wait for **Listening**. English voice capture uses Vosk. The first use downloads its 40 MB model if missing. After both models are installed, recognition and planning work locally. No OpenRouter key is needed. Turning offline mode off restores the speech and cloud options below.
+
+Try “Open WiFi settings”, “Show Surat on the map” or “Set brightness to 60%”. For typed tests, enter a command and tap **Preview local command**. **Continue** bypasses the model. The review shows either FunctionGemma with elapsed milliseconds or local rules. The launcher checks tool arguments against the request and requires confirmation. It does not automatically retry in the cloud. Opening an external app can use that app’s network connection.
+
+### Offline checks on a debug device
+
+After setting up both models, install the instrumented tests. Run the ten text prompts with the command below. The test logs only predefined examples under `IntentBenchmark`. The `proposal` field shows the validated model output, and `reviewed` includes any local fallback. These tests never apply a proposed setting.
+
+```sh
+adb -s "$SERIAL" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s "$SERIAL" shell am instrument -w -e class com.intentlauncher.app.voice.LocalAgentDeviceTest com.intentlauncher.app.test/androidx.test.runner.AndroidJUnitRunner
+adb -s "$SERIAL" shell logcat -d -s IntentBenchmark:I
+```
+
+To check recognition without opening the microphone, use Python with `piper-tts` 1.9.2, FFmpeg, tar and a local English Piper voice with its matching JSON file. Run `python scripts/replay-offline-speech.py "$SERIAL" /path/to/voice.onnx`. The script generates ten artificial samples and removes them from the app cache after the test. Sample 6 tracks the pronunciation of Surat separately because place names can vary across voices. Add `--full` to run the full suite, which launches the UI and writes test values to the clipboard.
+
+## Voice settings
+
+1. In **Settings**, switch on **Listen for “Hey Intent”** and allow microphone access. Keep Settings open during the one-time 40 MB [Vosk English model](https://alphacephei.com/vosk/models) download. The launcher verifies the archive before installation.
+2. Return to an empty, unlocked Home screen. Wait for **Say “Hey Intent”**, say the phrase, then wait for **Listening** in offline mode or the Android speech prompt otherwise. The wake listener stops outside Home. With offline mode off, tap to speak uses Android’s speech service, which may process commands online.
+3. To try cloud planning, turn off FunctionGemma offline mode and enter a spending-limited OpenRouter key in Settings. Saving it enables sending the recognized command text and explicit **Ask agent** requests to [GPT-4.1 Nano](https://openrouter.ai/openai/gpt-4.1-nano) through OpenRouter. Review provider privacy and pricing before enabling it. Remove the key to disable cloud planning.
+4. Try “Set brightness to 60%”, “Set media volume to 30%”, “Turn on auto rotation”, “Set screen timeout to 60 seconds”, or “Open Wi-Fi settings”. Review the proposed action. If Android requests **Modify system settings**, grant access only if desired, then repeat the request. Protected settings require completing the change in Android.
+5. Typed **Continue** uses the existing local parser. **Preview local command** includes settings when the agent is off. The assistant handles one action at a time.
+
+## Earlier keyboard interface
 
 <p align="center">
   <img src="docs/demo.gif" width="300" alt="Typing open youtube music into Intent Launcher, tapping Continue, and YouTube Music opening">
@@ -55,21 +76,21 @@ account, no waiting.
 </p>
 <p align="center"><sub><b>Home</b> — focused and ready &nbsp;·&nbsp; <b>Recovery</b> — useful next steps, never a dead end</sub></p>
 
-## Why it feels different
+## Launcher features
 
 | Feature | What it means |
 | :---: | --- |
-| ⚡ **Intention, not navigation** | One field, always focused, ready before your thumb reaches the screen. |
-| 🧠 **Deterministic, not generative** | Pure Kotlin rules instead of network round-trips. The same input always produces the same intent. |
-| 🔒 **Local-first by design** | No backend, no analytics, no accounts, no remote LLM. Airplane mode changes nothing about app launches. |
-| 🛡️ **No runtime permissions** | The manifest requests zero runtime permissions, declares only Android's normal `SET_ALARM` hand-off permission, and does not use `QUERY_ALL_PACKAGES`. |
+| ⚡ **Voice and keyboard** | Speak first or tap the field to type. |
+| 🧠 **Local fallback** | Pure Kotlin rules instead of network round-trips. The same input always produces the same intent. |
+| 🔒 **Local-first by design** | OpenRouter is optional. Airplane mode changes nothing about app launches. |
+| 🛡️ **User-granted controls** | Microphone access enables wake detection. Modify system settings access enables approved display changes. |
 | 🎯 **Confidence-aware matching** | Clear names open instantly. Reliable partial names resolve safely. Ambiguous words show the real matching apps and wait for one tap. |
 | 🧭 **Respects the Home contract** | Back never exits the launcher, Home returns to a clean question, and cancelling the role prompt keeps a clear setup path. |
 
-## What's new in 3.2
+## 3.2 action engine
 
 **Version 3.2** (`versionCode 7`) adds everyday Android hand-offs on top of the 3.1 Action Engine.
-Everything stays deterministic, offline, and free of runtime permissions.
+The original 3.2 actions work locally.
 
 | Area | 3.2 improvement |
 | --- | --- |
@@ -165,11 +186,11 @@ and waits for one tap. Loose guesses never launch anything.
 
 ## Privacy
 
-Intent Launcher is local-first by construction, not by policy promise.
+The voice preview adds optional network features to local launcher actions.
 
 | Guarantee | How it works |
 | --- | --- |
-| **No network access** | The app has no `INTERNET` permission. A web search is handed to your default browser as a normal Google URL — the launcher itself never talks to the network. |
+| **Network access** | The launcher downloads Vosk on first use of wake detection or offline speech. With offline mode off and a key saved, voice transcripts and Ask agent requests go to OpenRouter. Android speech services may also use a network connection. Web searches open in the browser. |
 | **No tracking** | No analytics SDK, no crash reporter, no accounts, no remote configuration, and no `allowBackup`. |
 | **No background access** | No accessibility service, overlay, device-admin, or background service. |
 | **Scoped package visibility** | `<queries>` is limited to launchable apps, Home handlers, HTTPS and Play Store viewers, `geo`/`google.navigation` map links, `SET_TIMER`/`SET_ALARM` hand-offs, `SEND` with `text/plain` note sharing, `CREATE_REMINDER` hand-offs, and camera intents. `QUERY_ALL_PACKAGES` is not used. |
@@ -180,7 +201,7 @@ Intent Launcher is local-first by construction, not by policy promise.
 Turn on **Settings → Remember recent actions** and the empty state gains up to five **RECENT**
 destinations and the three most-used apps. It is off by default, and the records it keeps are
 deliberately minimal: destination kind, package name (or `google_search`), display label, use count,
-and last-used time. **Typed intentions and search queries are never stored**, there is no cloud
+and last-used time. **Launcher memory excludes typed intentions and search queries**, there is no cloud
 sync, and the whole store lives in one local DataStore file that is never backed up.
 
 **Clear recent history** removes recency but keeps how often you use an app; **Clear all stored
@@ -195,7 +216,13 @@ Read the full model in [SECURITY.md](SECURITY.md).
 
 ```mermaid
 flowchart LR
-    A["What's your intention?"] --> B["IntentParser<br/>deterministic rules"]
+    W["Hey Intent or tap"] --> S["Vosk offline or Android speech"]
+    S --> M["Local model, local rules or opt-in OpenRouter"]
+    T["Typed preview"] --> M
+    M --> X["Validate and review"]
+    X -->|Confirm setting| Y["PhoneActions or Android settings"]
+    X -->|Confirm launcher action| B
+    A["Typed Continue"] --> B["IntentParser<br/>deterministic rules"]
     B --> P["ActionPlanner<br/>validate + typed ActionPlan"]
     P -->|OPEN_APPLICATION| C["ActionRegistry + app handler<br/>pure destination resolution"]
     P -->|WEB_SEARCH| D["ActionRegistry + search handler<br/>encoded Google URL"]
@@ -217,6 +244,7 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
+| `voice/` | Wake detection, English recognition, model suggestions, local rules, phone settings and optional OpenRouter |
 | `intent/` | Pure Kotlin parser, normaliser, duration/time parsers, anchored everyday-action detector, typed `LauncherIntent` |
 | `action/` | Typed `ActionPlan`, `ActionPlanner`, `ActionRegistry`, confirmation gate, independent action handlers under `handlers/` |
 | `calculator/` | Bounded expression parser, local interpreter, `BigDecimal` engine, number formatting |
@@ -240,23 +268,18 @@ planning and can never reach an executor.
 
 ## Install
 
-### Download the APK
+### Install the preview
 
-1. Open the [latest release](https://github.com/Shubham-Valesha/intent-launcher/releases/latest).
-2. Download `intent-launcher-3.2.apk`.
-3. Sideload it (the file manager will ask you to allow installs from that app), or:
+[Build the debug APK](#build-from-source) or download the `intent-launcher-debug` artifact from a successful [Android CI run on main](https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml?query=branch%3Amain) and extract it. Android 10 or later is required. The optional local model requires a 64-bit phone.
 
 ```bash
-adb install -r intent-launcher-3.2.apk
+adb devices -l
+export SERIAL="your-device-serial"
+adb -s "$SERIAL" install -r -t app-debug.apk
+adb -s "$SERIAL" shell am start -n com.intentlauncher.app/.MainActivity
 ```
 
-> **Version 3.2** (`versionCode 7`) requires **Android 10 (API 29)** or newer. Notes share via
-> `ACTION_SEND` on all supported versions; reminders require Android 11 (API 30+) and older
-> versions get an honest explanation and fallback. Release signing credentials are supplied only
-> through `INTENT_LAUNCHER_RELEASE_*` environment variables; no keystore or permanent release key
-> is stored in the repository. Builds produced locally without those variables are unsigned
-> verification builds, not installable release packages. See [CHANGELOG.md](CHANGELOG.md) for
-> release notes.
+Set `SERIAL` to your device identifier and adjust the APK path as needed. Android requires the same signing key to update an existing installation. Keep using the original build environment to preserve app data. For fully local English commands, follow the [FunctionGemma setup](#functiongemma-experiment) after installing. The model files are separate from the APK.
 
 ### Make it your Home app
 
@@ -278,12 +301,12 @@ git clone https://github.com/Shubham-Valesha/intent-launcher.git
 cd intent-launcher
 
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # 223 JVM tests, no device needed
+./gradlew testDebugUnitTest    # 240 JVM tests, no device needed
 ./gradlew lintDebug            # Android lint
 ```
 
 On Windows use `gradlew.bat`. The project uses Gradle 8.9 (wrapper included), AGP 8.7.3,
-Kotlin 2.0.21, and the Compose BOM 2024.12.01.
+Kotlin 2.2.21, and the Compose BOM 2024.12.01.
 
 ### Release builds and signing
 
@@ -309,36 +332,29 @@ deobfuscation mapping is written to `app/build/outputs/mapping/release/mapping.t
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.intentlauncher.app/.MainActivity
-./gradlew connectedDebugAndroidTest   # 35 UI/executor instrumentation tests on the connected device
+./gradlew connectedDebugAndroidTest   # Optional checks require models and speech fixtures
 ```
 
 ## Testing and quality
 
-| Check | Result | Coverage |
-| --- | --- | --- |
-| **JVM unit tests** | **223 passing** | Parsing, normalisation, politeness stripping, filler-only input, camera phrases, search extraction, web-request tier, app resolution tiers and ambiguity, Photos/Gallery routing, browser selection, Watched/search precedence, Action Engine planning/registry/policy, calculator parser precedence, arithmetic, decimal/percentage semantics, GST basis interpretations, safe failure and bounds, URL encoding, memory policy/codec privacy, suggestion filtering, duration/time parsing, reminder ambiguity, 24-hour/month-name/DD-MM dates, rollovers/leap days/timezones, expired preview revalidation, 3.2 parser precedence, validation/limits, API guards (29/30/31/33/34/36), `ACTION_SEND` note extras, intent extras/URIs, handler outcomes, confirmation gating, and no-payload memory checks. |
-| **Instrumentation** | **35 passing on device** | 14 `IntentScreenTest` + 6 `CalculatorScreenTest` + 8 `EverydayActionScreenTest` UI tests (timer/alarm/maps feedback, note preview/share, reminder details/no-time, cancel, note failure fallback) + 4 real-ViewModel Back/Home/confirmation/expiry tests + 3 fake-dispatcher `EverydayActionExecutorInstrumentedTest` executor tests. All 35 pass on a Nothing Phone 2 (Android 16 / API 36). |
-| **Android lint** | **Clean** | `lintDebug` reports zero errors and 30 dependency-update warnings retained for compatibility. |
-| **GitHub Actions** | **Passing** | Runs `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease` on every push and pull request. |
+The preview was tested on a Nothing Phone (2) running Android 16. The [Android workflow](https://github.com/Shubham-Valesha/intent-launcher/actions/workflows/android.yml) builds both variants, runs JVM tests and checks Android lint. Physical-device tests run separately.
 
-**On-device verification:** 3.2 was verified on a Nothing Phone 2 (Android 16 / API 36). All 35
-instrumentation tests passed via `connectedDebugAndroidTest`. The 3.2 debug build
-(`versionName 3.2`, `versionCode 7`) was installed and launched on the device; manual checks
-covered calculator, app launch, Google search, timer/alarm/maps hand-offs, note share preview and
-Google Keep `ACTION_SEND` title/body prefill, reminder details, Back/Home behaviour, and logcat
-crash inspection. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`,
-and minified `assembleRelease` build successfully. The merged manifest declares only
-`com.android.alarm.permission.SET_ALARM` as an added normal permission with scoped `<queries>`
-entries; it still has no `INTERNET`, no `QUERY_ALL_PACKAGES`, and no
-location/contacts/storage permissions. API 29/30/31/33/34 runtime testing was not repeated for
-3.2 because no emulator was available; those levels are covered by JVM API-guard tests at
-29/30/31/33/34/36 and the minSdk 29 baseline rather than a new emulator rerun.
+| Check | Result |
+| --- | --- |
+| JVM | 240 passed, including widget rollovers, command validation, speech normalization, negative requests and calculator confirmation |
+| Android instrumentation | 42 passed with both models and the optional replay fixtures installed, including native widget readings, calculator visibility, app navigation and confirmation gates |
+| Offline text proposals | 7 of 8 supported requests matched through FunctionGemma. Local rules handled “Open WhatsApp”. The launcher declined both negative controls (“Tell me a joke” and “Do not open WiFi settings”). |
+| Model latency | Median 679 ms across those 10 prompts, including engine startup on CPU. Range 625–1,030 ms, excluding speech recognition. |
+| Synthetic English speech | 9 of 10 matched the expected outcome, including the wake phrase and percentages. The separately tracked place-name sample “Show Surat on the map” missed. Typed Surat worked. |
+
+The offline checks use fixed prompts and synthetic English speech. They measure proposal quality before confirmation. They do not establish accuracy for live microphones, accents or arbitrary commands. These results exclude live OpenRouter requests.
 
 ## Project structure
 
 ```text
 app/src/main/java/com/intentlauncher/app/
   MainActivity.kt              Home activity, role request, Back/Home behaviour
+  voice/                       Vosk, FunctionGemma, command validation, OpenRouter and settings actions
   ui/                          Compose screen, view model, icons, suggestions, settings, theme
   intent/                      IntentParser, EverydayActionParser, DurationParser, TimeOfDayParser, LauncherIntent
   action/                      ActionPlan, ActionPlanner, ActionRegistry, handlers/ (5 everyday handlers)
@@ -347,8 +363,9 @@ app/src/main/java/com/intentlauncher/app/
   execution/                   ActionValidator, ActionExecutor, ExecutionResult, PlatformActions, AndroidPlatformDispatcher, ActionLauncher
   memory/                      LauncherMemory, MemoryPolicy, MemoryCodec, DataStore store
   launcher/                    LauncherRoleManager (ROLE_HOME)
-app/src/test/                  Pure JVM unit tests (223)
-app/src/androidTest/           UI/executor instrumentation tests (35)
+app/src/test/                  Pure JVM unit tests
+app/src/androidTest/           UI, executor, model and speech instrumentation tests
+scripts/                       Verified model installer and synthetic speech replay
 docs/                          Banner, demo GIF, and real device screenshots
 ```
 
@@ -360,6 +377,7 @@ docs/                          Banner, demo GIF, and real device screenshots
 - [x] **3.0** — hardened browser/app matching, Photos/Gallery routing, focus and lifecycle fixes
 - [x] **3.1** — Action Engine foundation, safe local calculator, percentages and GST, result card
 - [x] **3.2** — Timer/alarm/maps hand-offs, previewed notes and reminders, API guards, confirmation gate
+- [x] **Preview on main** — glass widgets, voice controls, optional on-device or cloud planning and reviewed settings
 - [ ] Compound commands (“message Mom on WhatsApp”) with clear disambiguation
 - [ ] Localisation beyond English
 - [ ] Optional light theme / dynamic color
@@ -393,5 +411,5 @@ Before opening a pull request:
 </p>
 
 <p align="center">
-  <sub>Built with Kotlin and Jetpack Compose. Runs on-device. No cloud AI.</sub>
+  <sub>Built with Kotlin and Jetpack Compose. Local actions with optional voice and OpenRouter.</sub>
 </p>

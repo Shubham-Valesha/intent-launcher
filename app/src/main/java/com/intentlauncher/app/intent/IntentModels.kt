@@ -1,5 +1,6 @@
 package com.intentlauncher.app.intent
 
+import com.intentlauncher.app.calculator.CopyStep
 import com.intentlauncher.app.calculator.CalculationRequest
 
 /** Intention categories supported by the deterministic interpreter. */
@@ -61,7 +62,10 @@ sealed interface LauncherIntent {
      * "What is 18% of 5000?" -> typed calculation parameters extracted locally,
      * not yet validated or evaluated.
      */
-    data class Calculate(val request: CalculationRequest) : LauncherIntent {
+    data class Calculate(
+        val request: CalculationRequest,
+        val copyStep: CopyStep? = null,
+    ) : LauncherIntent {
         override val type: IntentType get() = IntentType.CALCULATE
     }
 

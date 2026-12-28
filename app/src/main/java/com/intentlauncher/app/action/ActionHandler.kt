@@ -185,7 +185,7 @@ class CalculatorHandler(
             is CalculationOutcome.Success -> ExecutionResult.Success(
                 message = "Calculated ${outcome.result.expression} = ${outcome.result.headline}",
                 destination = null,
-                calculation = outcome.result,
+                calculation = outcome.result.copy(copyStep = params.copyStep),
             )
 
             is CalculationOutcome.Failure -> when (outcome.kind) {

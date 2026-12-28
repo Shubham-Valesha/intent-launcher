@@ -1,6 +1,6 @@
 package com.intentlauncher.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import com.intentlauncher.app.ui.theme.glass
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /** Outlined pill used for suggested intentions and installed-app shortcuts. */
@@ -26,11 +26,10 @@ fun SuggestionChip(
 ) {
     Surface(
         modifier = modifier
-            .clip(CircleShape)
+            .glass(CircleShape)
             .clickable(onClick = onClick),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier.padding(

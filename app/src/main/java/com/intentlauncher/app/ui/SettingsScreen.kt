@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -35,7 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * Minimal settings screen: the opt-in memory toggle plus the two clear actions.
+ * Voice, OpenRouter credentials and optional launcher memory.
  * It never shows the raw text of past requests, because none is stored.
  */
 @Composable
@@ -83,6 +84,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp),
     ) {
@@ -108,6 +110,8 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+
+        VoiceSettings()
 
         Text(
             text = "MEMORY",
@@ -186,7 +190,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         Text(
-            text = "Stored only on this device. No analytics, no cloud sync, no network.",
+            text = "Shortcut history stays on this device. No analytics or cloud sync.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
         )

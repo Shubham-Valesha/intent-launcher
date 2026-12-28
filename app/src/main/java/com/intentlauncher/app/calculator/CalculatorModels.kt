@@ -95,6 +95,9 @@ data class CalculationLine(
     val value: String,
 )
 
+/** Optional second step, always deferred until the user taps the preview. */
+enum class CopyStep { TOTAL, RESULT }
+
 /** Presentation-ready result shown by the compact launcher card. */
 data class CalculationResult(
     val expression: String,
@@ -102,7 +105,11 @@ data class CalculationResult(
     val lines: List<CalculationLine> = emptyList(),
     val note: String? = null,
     val copyText: String,
-)
+    val plainTotal: String = copyText,
+    val copyStep: CopyStep? = null,
+) {
+    val clipboardText: String get() = if (copyStep == CopyStep.TOTAL) plainTotal else copyText
+}
 
 sealed interface CalculationPreparation {
     data class Ready(val problem: CalculationProblem) : CalculationPreparation

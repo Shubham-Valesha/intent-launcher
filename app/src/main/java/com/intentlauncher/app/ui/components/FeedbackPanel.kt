@@ -2,7 +2,6 @@ package com.intentlauncher.app.ui.components
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +42,7 @@ import com.intentlauncher.app.action.ActionId
 import com.intentlauncher.app.apps.AppCandidate
 import com.intentlauncher.app.apps.InstalledApp
 import com.intentlauncher.app.calculator.CalculationResult
+import com.intentlauncher.app.calculator.CopyStep
 import com.intentlauncher.app.ui.ConfirmationDetails
 import com.intentlauncher.app.ui.Feedback
 import com.intentlauncher.app.ui.FeedbackTone
@@ -286,7 +286,7 @@ private fun CalculationResultCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var copied by remember(calculation) { mutableStateOf(false) }
+    var copied by remember(calculation) { mutableStateOf<Boolean?>(null) }
     val primary = MaterialTheme.colorScheme.primary
 
     Surface(
@@ -347,19 +347,29 @@ private fun CalculationResultCard(
             }
 
             Spacer(Modifier.height(10.dp))
+            if (copied == false) {
+                Text("Calculated, but could not copy. Tap to retry.", color = MaterialTheme.colorScheme.error)
+            }
             TextButton(
                 onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                        as? ClipboardManager
-                    clipboard?.setPrimaryClip(
-                        ClipData.newPlainText("Intent Launcher result", calculation.copyText),
-                    )
-                    copied = true
+                    copied = try {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText("Intent Launcher result", calculation.clipboardText),
+                        )
+                        clipboard != null
+                    } catch (_: RuntimeException) {
+                        false
+                    }
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = if (copied) "Copied" else "Copy result",
+                    text = when {
+                        copied == true -> "Copied"
+                        calculation.copyStep == CopyStep.TOTAL -> "Copy total (${calculation.plainTotal})"
+                        else -> "Copy result"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     color = primary,
                 )

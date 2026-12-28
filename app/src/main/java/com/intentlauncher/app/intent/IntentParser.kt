@@ -1,6 +1,7 @@
 package com.intentlauncher.app.intent
 
 import com.intentlauncher.app.calculator.CalculatorInterpreter
+import com.intentlauncher.app.calculator.CopyStep
 import java.util.Locale
 
 /**
@@ -80,8 +81,13 @@ class IntentParser(
         // after open/search verbs and known app names, so "open calculator",
         // "search for 2+2", and "best calculator app" keep their original
         // application/search behavior.
-        calculatorInterpreter.interpret(text)?.let { request ->
-            return LauncherIntent.Calculate(request)
+        val suffix = COPY_SUFFIX.find(text)
+        val expression = suffix?.let { text.take(it.range.first) } ?: text
+        calculatorInterpreter.interpret(expression)?.let { request ->
+            val copyStep = suffix?.let {
+                if (it.groupValues[1].equals("total", ignoreCase = true)) CopyStep.TOTAL else CopyStep.RESULT
+            }
+            return LauncherIntent.Calculate(request, copyStep)
         }
 
         // A clear request that no installed app can perform ("write a poem about
@@ -152,6 +158,11 @@ class IntentParser(
         raw.trim().trim(' ', ',', ';', ':', '.', '!', '?', '"', '\'')
 
     companion object {
+        private val COPY_SUFFIX = Regex(
+            """,? (?:and then|and|then) copy (?:the )?(total|result)$""",
+            RegexOption.IGNORE_CASE,
+        )
+
         const val CAMERA_TARGET = "camera"
 
         private val CAMERA_PHRASES = listOf(

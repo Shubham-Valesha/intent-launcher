@@ -21,3 +21,10 @@ app/build
 # Local tooling output
 *.hprof
 *.log
+
+# Local voice experiments and generated test audio
+*.litertlm
+*.xnnpack_cache
+*.onnx
+*.pcm
+__pycache__/

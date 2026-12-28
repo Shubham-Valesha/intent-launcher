@@ -1,6 +1,8 @@
 package com.intentlauncher.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
@@ -32,6 +34,8 @@ fun IntentLauncherTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = IntentDarkColors,
         typography = IntentTypography,
-        content = content,
+        content = {
+            CompositionLocalProvider(LocalContentColor provides IntentDarkColors.onBackground) { content() }
+        },
     )
 }

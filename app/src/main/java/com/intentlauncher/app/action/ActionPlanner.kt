@@ -72,7 +72,7 @@ class ActionPlanner(
                 is CalculationPreparation.Ready -> ActionPlanResult.Planned(
                     ActionPlan(
                         actionId = ActionId.CALCULATE,
-                        parameters = ActionParameters.Calculate(prepared.problem),
+                        parameters = ActionParameters.Calculate(prepared.problem, validated.copyStep),
                         confidence = ActionConfidence.HIGH,
                         resolution = ResolutionState.RESOLVED,
                         policy = ExecutionPolicy.AUTOMATIC,

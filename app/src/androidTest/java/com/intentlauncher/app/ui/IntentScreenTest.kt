@@ -93,6 +93,20 @@ class IntentScreenTest {
     }
 
     @Test
+    fun localSettingsChangeRequiresReviewAndCanBeCancelled() {
+        render(IntentUiState(query = "Set brightness to 60%"))
+        compose.onNodeWithText("Preview local command").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 20_000) {
+            compose.onAllNodesWithText("Review action").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Review action").assertIsDisplayed()
+        compose.onNodeWithText("manual brightness", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Review action").assertDoesNotExist()
+        compose.onNodeWithText("Set brightness to 60%").assertExists()
+    }
+
+    @Test
     fun ambiguousCandidatesAreSelectable() {
         val candidates = listOf(
             AppCandidate(

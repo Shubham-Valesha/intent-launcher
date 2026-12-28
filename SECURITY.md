@@ -9,11 +9,12 @@
 
 ## Design model
 
-Intent Launcher is local-first by construction:
+The development build includes an optional voice assistant.
 
-- **No `INTERNET` permission.** The app cannot make network requests; Google searches are handed
-  to the default browser as a standard `https://www.google.com/search` URL.
-- **No data collection.** No analytics, crash reporting, accounts, or remote configuration.
+- **Voice.** Microphone access is opt-in. Vosk processes wake audio in memory on unlocked Home. FunctionGemma offline mode uses local Vosk for commands as well. Outside offline mode, Android’s selected speech service handles commands and may send audio to its provider. This launcher does not record audio files.
+- **Network.** The app downloads a checksum-pinned English model from alphacephei.com on first use of wake detection or offline speech. With offline mode disabled and a key configured, voice transcripts and explicit Ask agent text go to OpenRouter and its provider. Provider retention policies apply. The launcher sends neither raw audio nor an installed-app list to OpenRouter.
+- **Credentials.** Android Keystore protects the AES-GCM key used to encrypt the OpenRouter credential in private preferences. Removing the saved credential disables future requests. Revoke compromised credentials at OpenRouter.
+- **Action boundary.** The model proposes one action. Local validation restricts direct settings writes to bounded brightness, media volume, auto-rotation and display timeout changes. Review is required before dispatch. Settings destinations come from a fixed table. Model text never selects arbitrary intent URIs or shell commands.
 - **Opt-in local memory only.** If the user enables memory, the app stores destination records
   (kind, package name or fixed id, display label, count, last-used timestamp) in one DataStore file.
   Raw typed sentences and search queries are never stored, and the app exposes clear-recent and
@@ -24,11 +25,7 @@ Intent Launcher is local-first by construction:
   HTTPS viewers, Play Store links, maps links (`geo` / `google.navigation`), timer/alarm hand-offs,
   `ACTION_SEND` handlers for `text/plain` note sharing, `CREATE_REMINDER` hand-offs, and
   still-image camera intents. `QUERY_ALL_PACKAGES` is not used.
-- **One normal install-time permission.** `com.android.alarm.permission.SET_ALARM` is declared
-  because Android's `AlarmClock.ACTION_SET_TIMER` and `ACTION_SET_ALARM` hand-offs expect it. It
-  is a normal permission granted automatically at install; the app has no runtime permissions and
-  cannot read or modify existing alarms. No location, contacts, storage, or `INTERNET` permission
-  is requested.
+- **Permissions.** SET_ALARM enables timer and alarm hand-offs. INTERNET supports the features above. RECORD_AUDIO is requested for wake detection or offline speech. MODIFY_AUDIO_SETTINGS supports media volume. WRITE_SETTINGS requires separate Android approval for display changes.
 - **Explicit, local actions.** App launch, camera fallback, browser VIEW, calculator, clock
   timer/alarm hand-offs, maps VIEW lookup, and previewed/confirmed note and reminder intents are
   started. Notes open the system share chooser for `ACTION_SEND` `text/plain` instead of forcing a
@@ -36,8 +33,7 @@ Intent Launcher is local-first by construction:
   revalidated at confirmation so an expired preview is never dispatched. Failures are returned as
   values, not exceptions.
 - **No new content storage.** Note title/body, reminder text/time, destinations, and timer/alarm
-  labels are never written to launcher memory or logs. They are shown only in the transient
-  preview/confirmation UI and handed to the chosen Android app after explicit confirmation.
+  labels are never written to launcher memory or logs. Commands submitted to the agent are subject to the network behavior above.
 
 ## Release builds
 

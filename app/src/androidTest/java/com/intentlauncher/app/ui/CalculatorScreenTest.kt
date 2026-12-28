@@ -1,8 +1,11 @@
 package com.intentlauncher.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +19,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.intentlauncher.app.MainActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -78,8 +82,8 @@ class CalculatorScreenTest {
     fun percentageResultRendersAndClearsInput() {
         submit("What is 18% of 5000?")
 
-        waitForText("900")
-        compose.onNodeWithText("900").assertIsDisplayed()
+        // Wait for the result animation and keyboard dismissal without scrolling the test UI.
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onNodeWithText("900").isDisplayed() }
         compose.onNodeWithText("18% of", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Copy result").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("e.g. Open YouTube").assertExists()
@@ -96,6 +100,24 @@ class CalculatorScreenTest {
         compose.onNodeWithText("GST exclusive", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun gstTotalIsCopiedOnlyAfterConfirmation() {
+        val clipboard = checkNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
+        compose.runOnIdle {
+            clipboard.setPrimaryClip(ClipData.newPlainText("Test", "unchanged"))
+        }
+        submit("Calculate 18% GST on 5000 and copy the total.")
+        waitForText("Copy total (5900)")
+        compose.runOnIdle {
+            assertEquals("unchanged", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+        compose.onNodeWithText("Copy total (5900)").performScrollTo().performClick()
+        waitForText("Copied")
+        compose.runOnIdle {
+            assertEquals("5900", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        }
     }
 
     @Test

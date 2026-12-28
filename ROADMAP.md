@@ -2,6 +2,8 @@
 
 **Product direction:** Personal Operating Platform  
 **Current baseline:** Intent Launcher 3.2 (`versionCode 7`)
+**Preview on main** — voice-first Home, live widgets and user-reviewed settings actions.
+
 **Next milestone:** 3.3 - Compound intentions and workflows
 
 Intent Launcher is evolving from an app-opening launcher into an intent-driven interface for accomplishing tasks on Android. The user expresses an outcome in natural language; Intent Launcher interprets the request, constructs a safe and explainable action plan, and executes it through built-in capabilities or supported Android applications.
@@ -203,7 +205,7 @@ Core components should have clear responsibilities:
 - **Action handler:** performs one bounded capability through Android APIs or supported app hand-off.
 - **Result presenter:** reports success, asks for clarification, requests confirmation, or explains failure.
 
-The deterministic local interpreter remains the baseline. Optional local AI may be researched later, but it must not be required for core operation or bypass validation and execution policies.
+The deterministic local interpreter remains the baseline. The preview adds offline speech and FunctionGemma planning, plus opt-in OpenRouter. Typed commands remain usable without a model or account. Every model proposal requires review.
 
 ---
 
@@ -211,12 +213,12 @@ The deterministic local interpreter remains the baseline. Optional local AI may 
 
 The following remain out of scope unless the product direction is explicitly reconsidered:
 
-- Cloud LLM parsing, remote AI services, or required backend services.
+- Required backend services or automatic cloud fallback.
 - Accounts, cloud sync, analytics, telemetry, or remote configuration.
 - `QUERY_ALL_PACKAGES` or broad package visibility when narrower queries suffice.
 - Accessibility services, overlays, device-admin access, or always-running background services as a shortcut to control other apps.
 - Unlock interception beyond the currently verified Android launcher behavior.
-- Collection or remote transmission of typed intentions, search queries, message contents, or contact details.
+- Sending commands to remote models without the user choosing a cloud provider and submitting a request.
 - Silent execution of payments, purchases, messages, posts, deletions, or other consequential actions.
 
 Any proposed exception must include a concrete user benefit, Android policy/compatibility review, permission and privacy assessment, a safe fallback, and explicit user control.

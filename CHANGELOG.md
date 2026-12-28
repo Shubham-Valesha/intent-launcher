@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A blue glass Home screen with animated native battery and year progress widgets. The day count includes today and refreshes at local midnight.
+- Optional “Hey Intent” on unlocked Home, tap-to-speak and typed action previews.
+- Experimental offline English recognition with Vosk and local planning with FunctionGemma 270M. A debug installer verifies the model separately from the APK.
+- Optional OpenRouter planning with an Android Keystore-protected credential and an explicit review step.
+- Confirmed volume, brightness, rotation and timeout controls plus Android settings panels.
+- Calculator requests to copy a result or GST total after a tap, and new widget, voice and device tests.
+
 ### Planned
 
 - Compound command support with disambiguation

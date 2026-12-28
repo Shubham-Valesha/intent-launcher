@@ -7,3 +7,8 @@
 # The deobfuscation mapping is written to app/build/outputs/mapping/release/.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Vosk binds native functions through JNA.
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
+-dontwarn java.awt.**

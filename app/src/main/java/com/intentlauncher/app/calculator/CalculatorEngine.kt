@@ -187,6 +187,7 @@ object CalculatorEngine {
                     CalculationResult(
                         expression = "$rateText% GST on ${format(base, locale)}",
                         headline = format(total, locale),
+                        plainTotal = plain(total),
                         lines = listOf(taxLine, totalLine),
                         note = "Assuming ${format(base, locale)} is before tax (GST exclusive).",
                         copyText = "Tax ($rateText%): ${plain(tax)}\n" +
@@ -215,6 +216,7 @@ object CalculatorEngine {
                     CalculationResult(
                         expression = "$rateText% GST inclusive of ${format(total, locale)}",
                         headline = format(total, locale),
+                        plainTotal = plain(total),
                         lines = listOf(baseLine, taxLine, totalLine),
                         note = "Assuming ${format(total, locale)} includes GST (GST inclusive).",
                         copyText = "Base (before GST): ${plain(base)}\n" +

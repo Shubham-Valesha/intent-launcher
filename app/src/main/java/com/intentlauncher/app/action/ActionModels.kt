@@ -1,6 +1,7 @@
 package com.intentlauncher.app.action
 
 import com.intentlauncher.app.calculator.CalculationProblem
+import com.intentlauncher.app.calculator.CopyStep
 
 /** Stable identifiers for every executable capability. */
 enum class ActionId {
@@ -38,7 +39,10 @@ enum class ExecutionPolicy {
 sealed interface ActionParameters {
     data class OpenApplication(val appQuery: String) : ActionParameters
     data class WebSearch(val query: String) : ActionParameters
-    data class Calculate(val problem: CalculationProblem) : ActionParameters
+    data class Calculate(
+        val problem: CalculationProblem,
+        val copyStep: CopyStep? = null,
+    ) : ActionParameters
     data class SetTimer(
         val durationSeconds: Int,
         val label: String? = null,
