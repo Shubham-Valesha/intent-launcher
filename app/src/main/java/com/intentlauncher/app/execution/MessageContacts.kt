@@ -22,8 +22,8 @@ class MessageContacts(private val context: Context) {
 
     fun find(name: String): List<Recipient> {
         if (!permitted()) return emptyList()
-        val uri = Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(name))
-        return RecipientMatches.matching(name, read(uri, 100))
+        // Filter after grouping so a longer label survives even when only its short alias matches.
+        return RecipientMatches.matching(name, read(Phone.CONTENT_URI, Int.MAX_VALUE))
     }
 
     fun picked(uri: Uri): Recipient? {

@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.intentlauncher.app.intent.ContactCall
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,11 +155,19 @@ fun IntentScreen(
                 onDone = onCloseSettings,
             )
         } else {
+            var callAlias by remember(state.focusRequest) { mutableStateOf<String?>(null) }
+            callAlias?.let { alias ->
+                key(alias) {
+                    ContactCallDialog(alias, dismiss = { callAlias = null; onQueryChange("") })
+                }
+            }
             val submitIntention = {
                 // The IME action and keyboard Enter both submit; hide the
                 // keyboard so feedback and candidates are not covered.
                 keyboard?.hide()
-                onSubmit()
+                if (ContactCall.handles(state.query)) {
+                    callAlias = ContactCall.alias(state.query).orEmpty()
+                } else onSubmit()
             }
             val suggestionClick: (Suggestion) -> Unit = { suggestion ->
                 // "Search Google" needs the keyboard; taps that execute

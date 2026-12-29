@@ -8,9 +8,11 @@ object RecipientMatches {
     fun matching(query: String, rows: List<Recipient>): List<Recipient> {
         val name = words(query)
         if (name.isBlank()) return emptyList()
-        return rows.filter { it.valid && (" " + words(it.name) + " ").contains(" $name ") }
+        return rows.asSequence().filter { it.valid }.groupBy { it.number }.values
+            .filter { group -> group.any { (" " + words(it.name) + " ").contains(" $name ") } }
+            .map { group -> group.sortedWith(compareByDescending<Recipient> { it.name.trim().length }.thenBy { it.name }).first() }
             .sortedWith(compareBy<Recipient> { words(it.name) != name }.thenBy { it.name }.thenBy { it.number })
-            .distinctBy { it.number }
+
     }
 
     fun international(input: String): String? {

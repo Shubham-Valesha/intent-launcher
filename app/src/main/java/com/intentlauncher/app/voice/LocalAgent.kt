@@ -8,13 +8,15 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.tool
 import java.io.File
 
-/** Experimental Mobile Actions model. A model suggestion can never execute a tool directly. */
+/** Experimental Qwen3 0.6B model. A model suggestion can never execute a tool directly. */
 object LocalAgent {
-    private fun file(context: Context) = File(context.noBackupFilesDir, "mobile-actions.litertlm")
-    fun installed(context: Context) = file(context).length() == 284426240L &&
+    private const val MODEL_BYTES = 343490560L
+    private fun file(context: Context) = File(context.noBackupFilesDir, "qwen3-0.6b.litertlm")
+    fun installed(context: Context) = file(context).length() == MODEL_BYTES &&
         android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
 
     private fun action(name: String, purpose: String, argument: String? = null, type: String = "string") =
@@ -40,6 +42,8 @@ object LocalAgent {
             ),
             samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
             automaticToolCalling = false,
+            // Single-turn command routing does not benefit from reasoning tokens.
+            thinkingConfig = ThinkingConfig(enableThinking = false),
         )
     }
 

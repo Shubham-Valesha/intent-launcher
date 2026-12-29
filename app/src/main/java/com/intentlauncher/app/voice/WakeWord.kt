@@ -17,6 +17,8 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 object WakeWord {
+    // Include competing phrases and wait for the endpoint so "hey internet" cannot win on a partial.
+    const val GRAMMAR = """["hey intent","hey internet","hey assistant","hey intentional","hey intention","[unk]"]"""
     private const val MODEL = "vosk-model-small-en-us-0.15"
     private const val SHA256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
     private const val RATE = 16000
@@ -84,7 +86,7 @@ object WakeWord {
     private fun listen(context: Context, wake: Boolean, active: () -> Boolean, ready: () -> Unit): String? {
         if (!active() || !unlocked(context)) return null
         Model(File(context.noBackupFilesDir, MODEL).path).use { model ->
-            val decoder = if (wake) Recognizer(model, RATE.toFloat(), """["hey intent", "[unk]"]""")
+            val decoder = if (wake) Recognizer(model, RATE.toFloat(), WakeWord.GRAMMAR)
                 else Recognizer(model, RATE.toFloat())
             decoder.use { recognizer ->
                 if (!active() || !unlocked(context)) return null
@@ -108,7 +110,7 @@ object WakeWord {
                             else JSONObject(recognizer.partialResult).optString("partial")
                         if (!active() || !unlocked(context)) return null
                         if (wake) {
-                            if (words.trim() == "hey intent") return words
+                            if (end && words.trim() == "hey intent") return words
                         } else {
                             val audio = checkNotNull(samples)
                             if (count > audio.size - used) return null

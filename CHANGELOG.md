@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.0 · Unreleased
+
+- Teach a spoken name or nickname by choosing a contact number once. Repeat the command to call directly on an unlocked device with Phone access.
+- Group duplicate phone numbers under the longest contact name. Distinct numbers remain selectable.
+- Run Qwen3 0.6B with LiteRT-LM 0.19.1. Preserve the original capitalization of validated model arguments.
+- Add synthetic speech, physical microphone and intercepted call tests. Separate missing device results from failed speech trials.
+
+
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

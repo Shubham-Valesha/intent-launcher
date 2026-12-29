@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.intentlauncher.app.intent.ContactCall
 import com.intentlauncher.app.intent.MessageParser
 import com.intentlauncher.app.voice.AgentCommand
 import com.intentlauncher.app.voice.CommandProtocol
@@ -73,7 +74,7 @@ internal fun VoiceSettings() {
     var offline by remember { mutableStateOf(hasModel && prefs.getBoolean("offline", true)) }
     if (hasModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("FunctionGemma · Offline", Modifier.weight(1f))
+            Text("Qwen3 0.6B · Offline", Modifier.weight(1f))
             Switch(checked = offline, onCheckedChange = {
                 offline = it
                 prefs.edit().putBoolean("offline", it).apply()
@@ -141,6 +142,7 @@ internal fun VoiceSettings() {
             },
         ) { Text(if (connected) "Remove key and disable agent" else "Save key and enable agent") }
     }
+    ManageCallShortcuts()
     if (notice.isNotBlank()) Text(notice, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(22.dp))
 }
@@ -254,9 +256,18 @@ internal fun VoiceControls(
     LaunchedEffect(request) {
         val original = request ?: return@LaunchedEffect
         try {
+            if (original != state.query || !WakeWord.unlocked(context)) return@LaunchedEffect
+            if (ContactCall.handles(original)) {
+                onSubmit()
+                return@LaunchedEffect
+            }
             // Route messaging locally before any model can see or rewrite the recipient or body.
             if (MessageParser.parse(original) != null) {
                 onSubmit()
+                return@LaunchedEffect
+            }
+            if (LocalSuggestion.ambiguous(original) || com.intentlauncher.app.voice.SpokenSettings.negated(original)) {
+                notice = "No action taken. Try one command at a time."
                 return@LaunchedEffect
             }
             val command = when {
@@ -276,7 +287,7 @@ internal fun VoiceControls(
             when (command) {
                 null -> notice = "No supported action found. Try a single command."
                 is AgentCommand.Launcher -> {
-                    if (MessageParser.parse(command.query) != null) {
+                    if (ContactCall.handles(command.query) || MessageParser.parse(command.query) != null) {
                         notice = "No supported action found. Try a single command."
                     } else {
                         onQueryChange(command.query)
@@ -336,7 +347,7 @@ internal fun VoiceControls(
         TextButton(
             onClick = { keyboard?.hide(); notice = ""; request = state.query },
             enabled = request == null && !capturing && !localCapture,
-        ) { Text(if (MessageParser.parse(state.query) != null) "Review message" else if (connected) "Ask agent" else "Run local command") }
+        ) { Text(if (ContactCall.handles(state.query)) "Call contact" else if (MessageParser.parse(state.query) != null) "Review message" else if (connected) "Ask agent" else "Run local command") }
     }
     if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall)
 }

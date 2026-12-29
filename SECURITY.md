@@ -4,18 +4,19 @@
 
 | Version | Supported |
 | --- | --- |
-| 3.2.x | Yes |
+| 3.3.x | Yes |
 | 3.1.x | Yes |
 
 ## Design model
 
 The development build includes an optional voice assistant.
 
-- **Voice.** Microphone access is opt-in. Vosk processes wake audio in memory on unlocked Home. FunctionGemma offline mode uses local Vosk for commands as well. Outside offline mode, Android’s selected speech service handles commands and may send audio to its provider. This launcher does not record audio files.
-- **Messages.** Recognized messaging commands use local parsing before model planning. The Android contact picker can grant access to one phone row. Optional READ_CONTACTS enables name-filtered lookups on the device. No contact list, selected number or draft is stored in launcher history. After review, a package-specific WhatsApp link or Android SMS composer receives the number and draft. The destination app controls delivery. No SEND_SMS permission is used.
+- **Voice.** Microphone access is opt-in. Vosk processes wake audio in memory on unlocked Home. Qwen3 0.6B offline mode uses local Vosk for commands as well. Outside offline mode, Android’s selected speech service handles commands and may send audio to its provider. This launcher does not record audio files.
+- **Direct calls.** Only a user-entered or recognized call command can initiate a shortcut. The first use requires a number selection and confirmation. After that, the same alias can call the stored number without another prompt on an unlocked phone. A nearby speaker can trigger the microphone. Disable wake listening if this is a risk. The launcher stores the selected name and number in private no-backup storage. Clear shortcuts after contact changes or number reassignment. Android requires CALL_PHONE.
+- **Messages.** Recognized messaging commands use local parsing before model planning. The Android contact picker can grant access to one phone row. Optional READ_CONTACTS enables local phone-row matching and duplicate grouping. No contact list, selected number or draft is stored in launcher history. After review, a package-specific WhatsApp link or Android SMS composer receives the number and draft. The destination app controls delivery. No SEND_SMS permission is used.
 - **Network.** The app downloads a checksum-pinned English model from alphacephei.com on first use of wake detection or offline speech. With offline mode disabled and a key configured, other voice transcripts and explicit Ask agent text go to OpenRouter and its provider. Provider retention policies apply. The launcher sends neither raw audio nor an installed-app list to OpenRouter.
 - **Credentials.** Android Keystore protects the AES-GCM key used to encrypt the OpenRouter credential in private preferences. Removing the saved credential disables future requests. Revoke compromised credentials at OpenRouter.
-- **Action boundary.** The model proposes one action. Local validation restricts direct settings writes to bounded brightness, media volume, auto-rotation and display timeout changes. Review is required before dispatch. Settings destinations come from a fixed table. Model text never selects arbitrary intent URIs or shell commands.
+- **Action boundary.** The model proposes one action. Local validation restricts direct settings writes to bounded brightness, media volume, auto-rotation and display timeout changes. Validated settings actions can run directly. Settings destinations come from a fixed table. Model text never selects arbitrary intent URIs or shell commands.
 - **Opt-in local memory only.** If the user enables memory, the app stores destination records
   (kind, package name or fixed id, display label, count, last-used timestamp) in one DataStore file.
   Raw typed sentences and search queries are never stored, and the app exposes clear-recent and

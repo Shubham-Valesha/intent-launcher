@@ -30,7 +30,7 @@ class SpeechReplayTest {
                 val file = File(context.cacheDir, "speech-replay/sample$index.pcm")
                 require(file.length() in 2L..320000L)
                 val pcm = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                val recognizer = if (index == 0) Recognizer(model, 16000f, """["hey intent", "[unk]"]""")
+                val recognizer = if (index == 0) Recognizer(model, 16000f, WakeWord.GRAMMAR)
                     else Recognizer(model, 16000f)
                 val total = pcm.remaining()
                 val decoded = recognizer.use { decode(model, it, ShortArray(total).also(pcm::get), index == 0) }
@@ -66,7 +66,7 @@ class SpeechReplayTest {
             val end = recognizer.acceptWaveForm(buffer, count)
             val words = if (end) JSONObject(recognizer.result).optString("text")
                 else JSONObject(recognizer.partialResult).optString("partial")
-            if (wake && words == "hey intent") return Decoded(words, used)
+            if (wake && end && words == "hey intent") return Decoded(words, used)
             if (!wake && end && words.isNotBlank()) return Decoded(CommandSpeech.refine(model, audio, used, words), used)
         }
         return Decoded("", 0)
