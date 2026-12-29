@@ -15,6 +15,15 @@ Tested on a Nothing Phone (2) with Android 16. The debug build was installed as 
 | Qwen3 before the compound-command guard | 96/120 matched after model validation and 97/120 after fallback. Nine of 40 negative cases proposed an action. A new unit test rejects all nine source phrases. The 120-prompt benchmark has not been repeated after the guard. |
 | Startup | 5 cold launches averaged 783 ms. 10 warm launches averaged 111 ms. The device was charging, so this is not a battery-life test. |
 
+## Focused retests
+
+[24 focused phrases](voice-fixtures.csv) were each synthesized with five Piper voices, noise scales zero and length scale 1.1. Wake inputs use the wake grammar. Other phrases use the command decoder and exact alias comparison.
+
+- On the installed build, eight contact, messaging and voice tests passed. All 16 UI checks and 20 isolated percentage-screen repetitions passed during this campaign.
+- With the earlier grammar, 14 of 25 similar phrases triggered wake detection. With the revised grammar and complete phrase boundary, all five true wake samples activated and none of the same 25 controls did. This is a small targeted regression set, not an hourly false-activation estimate.
+- The physical phone microphone detected the wake phrase in four attempts. The first three returned an empty command. Normalizing the synthetic speaker playback to −20 LUFS with 450 ms of leading silence and one second of trailing silence produced one exact “Open Bluetooth settings” match. The harness intercepts the result. Human voice and real carrier delivery remain unverified.
+- The original fixed 12-sample replay remained 11/12 on the final build. “Surat” was transcribed as “Seurat”.
+
 ## Reproduce
 
 Install both debug APKs with the same signing identity. Use a dedicated test device for the full suite because calculator tests exercise the clipboard. The following subset uses synthetic contacts and a recording callback.

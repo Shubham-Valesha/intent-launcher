@@ -48,6 +48,12 @@ def synthesize_wav(text: str, voice: Path, out_wav: Path, ffmpeg: str) -> None:
 
 
 def play_wav(path: Path) -> None:
+    # Keep the speaker level unchanged. Normalize the test fixture and allow the audio route to settle.
+    prepared = path.with_name("level-" + path.name)
+    subprocess.run([qc.find_ffmpeg(), "-loglevel", "error", "-y", "-i", str(path),
+                    "-af", "adelay=450:all=1,loudnorm=I=-20:TP=-3:LRA=7,apad=pad_dur=1.0",
+                    "-ar", "16000", str(prepared)], check=True)
+    path = prepared
     if platform.system() == "Windows":
         import winsound
         winsound.PlaySound(str(path), winsound.SND_FILENAME)

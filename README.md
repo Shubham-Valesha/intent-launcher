@@ -7,7 +7,7 @@
 
 An Android home screen for saying or typing what you want to do. Open an app, call someone by a nickname, prepare a message, calculate a total or adjust a setting from one input.
 
-![Intent Launcher on Android showing a contact shortcut](docs/showcase.png)
+![Intent Launcher on Android showing the Home screen](docs/showcase.png)
 
 [Watch the calling demo](docs/calling.mp4) · [Watch message review](docs/messaging.mp4) · [Command reference](docs/commands.md) · [Device testing](docs/verification.md)
 

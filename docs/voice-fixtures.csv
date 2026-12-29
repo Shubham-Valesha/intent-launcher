@@ -1,0 +1,25 @@
+phrase,category,expected_alias,wake_expected
+Call Mom,positive,Mom,False
+Call Dad,positive,Dad,False
+Call Alex,positive,Alex,False
+Call Maya Patel,positive,Maya patel,False
+Call my brother,positive,Brother,False
+Please call Ananya,positive,Ananya,False
+Call doctor,positive,Doctor,False
+Call Ravi office,positive,Ravi office,False
+Call John Smith,positive,John smith,False
+Call Priya,positive,Priya,False
+Don't call Mom,negative,,False
+Do not call Dad,negative,,False
+Call Mom and Dad,negative,,False
+Call Alex or Maya,negative,,False
+Call Mom cancel,negative,,False
+Call Dad stop,negative,,False
+Message Mom saying call Dad,negative,,False
+What if I say call Mom,negative,,False
+Hey Internet,wake,,False
+Hey assistant,wake,,False
+I have an intent,wake,,False
+What is your intention,wake,,False
+Hey Intent,wake,,True
+Hey Intentional,wake,,False
